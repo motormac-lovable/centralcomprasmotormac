@@ -1471,7 +1471,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
                   </button>
                 </div>
                 <p className="mt-3 text-[11px] text-muted-foreground">
-                  Fluxo 100% nativo: o Aprovador decide pelo <strong>Painel de Cotações para Aprovação</strong>. Ao aprovar, o card vai para <strong>Cotações Aprovadas</strong>.
+                  Fluxo 100% nativo: o Aprovador decide pelo <strong>Painel de Cotações para Aprovação</strong>. Ao aprovar, o card vai diretamente para <strong>Pedidos Gerados</strong>.
                 </p>
               </section>
             ) : (

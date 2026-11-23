@@ -43,6 +43,13 @@
       "when": 1794866851759,
       "tag": "0005_approved_quotations_direct_generated_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795444973444,
+      "tag": "0006_retired_quotations_portable",
+      "breakpoints": true
     }
   ]
 }
