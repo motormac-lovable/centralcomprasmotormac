@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { createBrowserId } from "@/lib/browser-compat";
 import { useAuth } from "@/lib/auth-context";
 import {
   KIND_LABEL, STATUS_COLUMNS, openSlaTag, approvalSlaTag, daysSince,
@@ -2191,7 +2192,7 @@ function SuppliersTable({
     cnpj: string; email: string; telefone: string;
   }) => {
     onChange({
-      id: crypto.randomUUID(),
+      id: createBrowserId(),
       fornecedor: data.fornecedor,
       cnpj: data.cnpj,
       email: data.email,

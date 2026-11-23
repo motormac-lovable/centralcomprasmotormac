@@ -14,6 +14,7 @@ import {
   type InvoiceFile,
 } from "@/lib/invoice-documents";
 import { translateError } from "@/lib/error-messages";
+import { copyBrowserText } from "@/lib/browser-compat";
 
 type CardShape = {
   id: string;
@@ -226,7 +227,7 @@ export function InvoiceDocumentsSection({
     const value = xml.trim();
     if (!value) return;
     try {
-      await navigator.clipboard.writeText(value);
+      await copyBrowserText(value);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
       toast.success("Código copiado!");

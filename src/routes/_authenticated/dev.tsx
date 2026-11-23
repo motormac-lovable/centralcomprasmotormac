@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Code2, Download, FileJson, Sheet, Send, Activity, AlertCircle, Eye, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { copyBrowserText } from "@/lib/browser-compat";
 import { useAuth } from "@/lib/auth-context";
 import {
   buildLinxPayload,
@@ -15,7 +16,14 @@ import {
 } from "@/services/api";
 
 export const Route = createFileRoute("/_authenticated/dev")({
-  head: () => ({ meta: [{ title: "Área do Desenvolvedor — Motormac" }] }),
+  head: () => ({ meta: [
+    { title: "Área do Desenvolvedor — Motormac" },
+    { name: "description", content: "Inspeção dos dados de integração da Central de Compras Motormac." },
+    { property: "og:title", content: "Área do Desenvolvedor — Motormac" },
+    { property: "og:description", content: "Inspeção dos dados de integração da Central de Compras Motormac." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: DevPage,
 });
 
@@ -455,9 +463,13 @@ function DevPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(JSON.stringify(preview, null, 2));
-                    toast.success("JSON copiado para a área de transferência.");
+                  onClick={async () => {
+                    try {
+                      await copyBrowserText(JSON.stringify(preview, null, 2));
+                      toast.success("JSON copiado para a área de transferência.");
+                    } catch {
+                      toast.error("Não foi possível copiar.");
+                    }
                   }}
                   className="text-xs rounded-md border px-2 py-1 hover:bg-muted"
                 >

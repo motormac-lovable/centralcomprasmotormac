@@ -1,3 +1,5 @@
+import { createBrowserId } from "./browser-compat";
+
 export type RequestKind = "compras" | "contratos" | "frete" | "materiais";
 
 export interface HistoryEntry {
@@ -24,7 +26,7 @@ export function loadHistory(): HistoryEntry[] {
 export function addHistory(entry: Omit<HistoryEntry, "id" | "createdAt" | "status">): HistoryEntry {
   const full: HistoryEntry = {
     ...entry,
-    id: crypto.randomUUID(),
+    id: createBrowserId(),
     createdAt: new Date().toISOString(),
     status: "Enviada",
   };

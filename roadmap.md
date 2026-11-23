@@ -1,3 +1,4 @@
+- [x] Conferir dependências de HTTPS: Protocolo abre com Proprietário; fornecedores e histórico usam UUID compatível; cópia XML/JSON tem alternativa HTTP. Cinco testes passaram; tabela real, histórico local temporário e cópia verificados no navegador. Instalação interna e envio dos quatro formulários não executados; registros existentes preservados.
 - [x] Reconectar Gmail com centraldecomprasmotormac@gmail.com — feito: nova conexão vinculada, código aponta para GOOGLE_MAIL_API_KEY_1, conta antiga desvinculada
 - [x] Bloquear entrada manual em Pedidos Gerados e validar aprovação formal no atalho de Frete — cinco testes passaram; demais protocolos preservados.
 - [x] Ativar os formulários de Compras, Peças e Cadastro ou Renovação na tela Nova Solicitação, sem alterar as validações existentes.
