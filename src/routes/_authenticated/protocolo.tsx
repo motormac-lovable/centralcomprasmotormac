@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Loader2, Send, FileCheck2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -36,6 +36,7 @@ function ProtocoloPage() {
   const protocolar = useProtocolar();
   const mounted = useRef(false);
   const loadVersion = useRef(0);
+  const channelId = useId();
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
@@ -49,7 +50,8 @@ function ProtocoloPage() {
     mounted.current = true;
     void load();
     const refresh = () => { if (document.visibilityState === "visible") void load(); };
-    const channel = supabase.channel(`protocolo-cards-${crypto.randomUUID()}`)
+    // Identificação da instância sem APIs restritas a HTTPS (acesso HTTP na rede interna).
+    const channel = supabase.channel(`protocolo-cards-${channelId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "kanban_cards" }, () => { void load(); })
       .subscribe((status) => { if (status === "SUBSCRIBED") void load(); });
     // Recupera eventos perdidos durante desconexões e ao voltar à guia.
@@ -66,7 +68,7 @@ function ProtocoloPage() {
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [allowed, load]);
+  }, [allowed, load, channelId]);
 
   if (!allowed) {
     return <div className="mx-auto max-w-xl p-8 text-center text-sm text-muted-foreground">
