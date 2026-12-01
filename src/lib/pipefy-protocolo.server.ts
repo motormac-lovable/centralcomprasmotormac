@@ -1,8 +1,9 @@
 import { getFaturamento, INVOICE_BUCKET } from "@/lib/invoice-documents";
-import { montarCamposPipefy, PIPEFY_ANEXO_BOLETO_FIELD, PIPEFY_ANEXO_NF_FIELD } from "@/lib/pipefy-payload";
+import { montarCamposPipefy, PIPEFY_ANEXO_BOLETO_FIELD, PIPEFY_ANEXO_NF_FIELD, PIPEFY_ANEXO_RATEIO_FIELD } from "@/lib/pipefy-payload";
 import { getRecebimento } from "@/lib/recebimento";
 import { translateError } from "@/lib/error-messages";
 import { enviarAnexoPipefy } from "@/lib/pipefy-attachments";
+import { getRateio } from "@/lib/rateio";
 
 const PIPEFY_PUBLIC_API = "https://app.pipefy.com/public_api";
 async function gql(query: string, variables: Record<string, unknown>) {
@@ -25,7 +26,7 @@ export async function executarProtocoloPipefy(admin: any, cardId: string, userId
 
     const { data: card } = await admin
       .from("kanban_cards")
-      .select("id, status, title, summary, empresa, unidade, requester_email, order_number, numero_pedido_linx, codigo_unico, data, suppliers, buyer_name")
+      .select("id, kind, status, title, summary, empresa, unidade, requester_email, order_number, numero_pedido_linx, codigo_unico, data, suppliers, buyer_name")
       .eq("id", data.card_id).maybeSingle();
     if (!card) throw new Response("Solicitação não encontrada.", { status: 404 });
     if (card.status !== "pedidos_gerados") return { ok: false as const, pendencias: ["O card precisa estar em Pedidos Gerados."] };
@@ -56,6 +57,12 @@ export async function executarProtocoloPipefy(admin: any, cardId: string, userId
         const bPaths = await Promise.all(fat.boletos.map((f) => enviar(f.path, f.name)));
         campos.push({ field_id: PIPEFY_ANEXO_BOLETO_FIELD, field_value: bPaths });
       }
+      const rateio = getRateio(card.data, card.kind);
+      if (rateio) {
+        const { data: rb, error: re } = await admin.storage.from("solicitacao-anexos").download(rateio.path);
+        if (re || !rb) throw new Error(`Falha ao ler o documento de rateio ${rateio.name}`);
+        campos.push({ field_id: PIPEFY_ANEXO_RATEIO_FIELD, field_value: [await enviarAnexoPipefy(rb, rateio.name)] });
+      }
       const res = await gql(`mutation($i: SubmitPublicFormInput!){ submitPublicForm(input:$i){ repoItem { id } } }`,
         { i: { formId, filledFields: campos.map((c) => ({ fieldId: c.field_id, fieldValue: c.field_value })) } });
       const res_id = String(res.submitPublicForm?.repoItem?.id ?? "");
@@ -66,6 +73,7 @@ export async function executarProtocoloPipefy(admin: any, cardId: string, userId
         url: `https://app.pipefy.com/open-cards/${res_id}`,
         protocolado_em: new Date().toISOString(),
         protocolado_por: (prof as any)?.full_name || au?.user?.email || "Comprador",
+        ...(rateio ? { rateio_anexo: true } : {}),
       };
       const { data: atual } = await admin.from("kanban_cards").select("data").eq("id", card.id).maybeSingle();
       const nextData = { ...((atual?.data as Record<string, unknown>) ?? {}), protocolo_pipefy: protocolo };

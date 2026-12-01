@@ -1,6 +1,7 @@
 /** Monta os campos do card Pipefy a partir do card da Central (puro, testável). */
 import { centroCustoPipefy, empresaPipefy, setorPipefy } from "./pipefy-depara";
 import { pedidoCompraInfo } from "./purchase-order-number";
+import { temRateio } from "./rateio";
 import { getDadosPagamento, parseValor, normalizarVencimento, isParcelado } from "./pagamento";
 
 /** IDs das etiquetas Setor e vencimentos, conferidos no formulário público. */
@@ -19,6 +20,7 @@ export const PIPEFY_VENCIMENTO_FIELDS = [
 
 export const PIPEFY_ANEXO_NF_FIELD = "anexar_nf";
 export const PIPEFY_ANEXO_BOLETO_FIELD = "anexar_boleto";
+export const PIPEFY_ANEXO_RATEIO_FIELD = "planilha_rateio";
 /** Valor da parcela 1..12 (IDs gerados pelo Pipefy, fora de ordem). */
 export const PIPEFY_PARCELA_FIELDS = [
   "copy_of_valor_da_parcela_2", "copy_of_valor_da_parcela_1", "copy_of_copy_of_valor_da_parcela_1",
@@ -37,6 +39,7 @@ export type CardParaProtocolo = {
   order_number?: string | null;
   numero_pedido_linx?: string | null;
   codigo_unico?: string | null;
+  kind?: string | null;
   data: unknown;
   suppliers?: unknown;
 };
@@ -60,7 +63,7 @@ export function justificativaOriginal(card: CardParaProtocolo): string {
 }
 
 /** Retorna os campos ou a lista de pendências que impedem o protocolo. */
-export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: string) {
+export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: string, kind?: string | null) {
   const d = (card.data ?? {}) as Record<string, any>;
   const pg = getDadosPagamento(card.data);
   const pend: string[] = [];
@@ -69,7 +72,8 @@ export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: stri
   const emp = empresaPipefy(card.empresa ?? d.empresa, card.unidade ?? d.unidade);
   if (!emp) pend.push("Empresa/Unidade sem De/Para no Pipefy.");
   const cc = centroCustoPipefy(d.centro_custo_codigo, d.centro_custo_descricao, emp?.cnpj);
-  if (cc.centro_de_custo === "Outro, qual?" && !cc.outro_centro_de_custo) pend.push("Centro de Custo não informado.");
+  const rateio = temRateio(card.data, kind ?? card.kind);
+  if (!rateio && cc.centro_de_custo === "Outro, qual?" && !cc.outro_centro_de_custo) pend.push("Centro de Custo não informado.");
   const venc0 = fornecedorVencedor(card);
   const venc = { ...venc0, fornecedor: venc0.fornecedor || (pg as any).fornecedor || "" };
   if (!venc.fornecedor) pend.push("Fornecedor vencedor não identificado.");
@@ -115,9 +119,13 @@ export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: stri
   if (c === "Depósito") { add("banco", pg.banco); add("ag_ncia", pg.agencia); add("conta_corrente", pg.conta_corrente); add("c_digo_pix", pg.codigo_pix); }
   if (c === "Pagamento Pix") add("c_digo_pix", pg.codigo_pix);
   if (c === "Cartão corporativo") add("respons_vel_pelo_cart_o", pg.responsavel_pelo_cartao);
-  add("tipo_de_lan_amento", "Centro de Custo");
-  add("centro_de_custo", cc.centro_de_custo);
-  add("centro_de_custos", cc.outro_centro_de_custo);
+  // Com rateio o Pipefy não exige Centro de Custo; o documento vai no campo Planilha Rateio.
+  if (rateio) add("tipo_de_lan_amento", "Rateio");
+  else {
+    add("tipo_de_lan_amento", "Centro de Custo");
+    add("centro_de_custo", cc.centro_de_custo);
+    add("centro_de_custos", cc.outro_centro_de_custo);
+  }
   add("tipo_de_autoriza_o_de_pagamento", "Ordem de Compra");
   add("uma_despesa_de_contrato", pg.despesa_contrato || "Não");
   if (pg.despesa_contrato === "Sim") add("n_mero_do_contrato", pg.numero_contrato);

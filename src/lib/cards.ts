@@ -1,3 +1,4 @@
+import { temRateio } from "./rateio";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { getDataProvider } from "@/services/data/provider";
@@ -73,7 +74,7 @@ export async function createCard(input: {
   data: Record<string, unknown>;
 }) {
   // Apenas abertura de solicitações; transições e aprovação permanecem independentes.
-  if (!isCentroCustoValido(input.data.centro_custo_codigo, input.data.centro_custo_descricao)) {
+  if (!temRateio(input.data, input.kind) && !isCentroCustoValido(input.data.centro_custo_codigo, input.data.centro_custo_descricao)) {
     throw new Error("Selecione um Centro de Custo válido");
   }
   // Regra de atribuição inicial do Comprador conforme a origem do formulário.

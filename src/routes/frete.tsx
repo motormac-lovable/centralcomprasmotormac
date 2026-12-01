@@ -14,7 +14,8 @@ import { createCard } from "../lib/cards";
 import { maskCEP, maskCNPJ, maskMoney } from "../lib/masks";
 import { DepartamentoPicker } from "../components/forms/DepartamentoPicker";
 import { FileUpload, type PickedFile } from "../components/forms/FileUpload";
-import { uploadRequesterFiles } from "../lib/requester-files";
+import { uploadRequesterFiles, prepararRateio } from "../lib/requester-files";
+import type { PickedFile as RateioPicked } from "../components/forms/FileUpload";
 
 export const Route = createFileRoute("/frete")({
   head: () => ({
@@ -67,6 +68,7 @@ const formatBRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", 
 function FretePage() {
   const navigate = useNavigate();
   const [bloco, setBloco] = useState<BlocoInicial>(BLOCO_INICIAL_VAZIO);
+  const [rateioArquivo, setRateioArquivo] = useState<RateioPicked | null>(null);
   const [f, setF] = useState({
     departamento: "",
     departamento_codigo: "",
@@ -100,7 +102,7 @@ function FretePage() {
   const submit = async (e: React.FormEvent) => {
     if (submitting) return;
     e.preventDefault();
-    const blocoEr = validateBlocoInicial(bloco);
+    const blocoEr = validateBlocoInicial(bloco, { arquivo: rateioArquivo });
     const freightEr: Record<string, string> = {};
     for (const key of Object.keys(REQUIRED_FREIGHT_LABELS)) {
       if (!String((f as Record<string, string>)[key] ?? "").trim()) {
@@ -121,8 +123,10 @@ function FretePage() {
     }
     setSubmitting(true);
     let uploaded;
+    let rateioExtra: Awaited<ReturnType<typeof prepararRateio>> = { tem_rateio: false, files: [] };
     try {
       uploaded = await uploadRequesterFiles("frete", files);
+      rateioExtra = await prepararRateio("frete", bloco.tem_rateio, rateioArquivo);
     } catch (err) {
       toast.error("Falha ao enviar anexos: " + (err as Error).message);
       setSubmitting(false);
@@ -142,7 +146,8 @@ function FretePage() {
       volumesList,
       valorTotalMercadorias: formatBRL(valorTotalMercadorias),
       observacoesCarga: observacoesCarga.trim(),
-      files: uploaded,
+      files: [...uploaded, ...rateioExtra.files],
+      ...(({ files: _f, ...r }) => r)(rateioExtra),
     };
     const titulo = `Frete: ${f.cidadeOrigem || "—"} → ${f.cidadeDestino || "—"}`;
     const resumo = `${formatBRL(valorTotalMercadorias)} · ${totalVolumes} vol. · ${volumesList.length} lançamento(s)`;
@@ -175,7 +180,7 @@ function FretePage() {
       accent="oklch(0.6 0.18 150)"
     >
       <form onSubmit={submit} className="grid gap-5">
-        <BlocoInicialPadrao value={bloco} onChange={setBloco} errors={errors as Partial<Record<keyof BlocoInicial, string>>} />
+        <BlocoInicialPadrao rateio={{ arquivo: rateioArquivo, onArquivo: setRateioArquivo }} value={bloco} onChange={setBloco} errors={errors as Partial<Record<keyof BlocoInicial, string>>} />
 
         <DepartamentoPicker
           required

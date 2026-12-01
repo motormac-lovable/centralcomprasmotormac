@@ -2,6 +2,9 @@ import { Field, inputCls } from "./FormShell";
 import { maskPhone } from "@/lib/masks";
 import { CentroCustoPicker } from "./CentroCustoPicker";
 import { isCentroCustoValido } from "@/lib/centros-de-custo";
+import { extensaoRateioValida, RATEIO_ACCEPT } from "@/lib/rateio";
+import { FileUpload, type PickedFile } from "./FileUpload";
+import { toast } from "sonner";
 
 export const UNIDADES = [
   "Porto Alegre",
@@ -23,7 +26,11 @@ export type BlocoInicial = {
   empresa: string;
   centro_custo_codigo: string;
   centro_custo_descricao: string;
+  /** Rateio entre centros de custo (não se aplica a Contratos). */
+  tem_rateio: boolean;
 };
+
+export type RateioControle = { arquivo: PickedFile | null; onArquivo: (f: PickedFile | null) => void };
 
 export const BLOCO_INICIAL_VAZIO: BlocoInicial = {
   nome: "",
@@ -33,18 +40,21 @@ export const BLOCO_INICIAL_VAZIO: BlocoInicial = {
   empresa: "",
   centro_custo_codigo: "",
   centro_custo_descricao: "",
+  tem_rateio: false,
 };
 
 export function BlocoInicialPadrao({
   value,
   onChange,
   errors,
+  rateio,
 }: {
+  rateio?: RateioControle;
   value: BlocoInicial;
   onChange: (next: BlocoInicial) => void;
   errors?: Partial<Record<keyof BlocoInicial, string>>;
 }) {
-  const set = <K extends keyof BlocoInicial>(k: K, v: string) =>
+  const set = <K extends keyof BlocoInicial>(k: K, v: BlocoInicial[K]) =>
     onChange({ ...value, [k]: v });
 
   return (
@@ -103,16 +113,53 @@ export function BlocoInicialPadrao({
         <CentroCustoPicker
           codigo={value.centro_custo_codigo}
           descricao={value.centro_custo_descricao}
-          error={errors?.centro_custo_codigo}
+          {...(!(rateio && value.tem_rateio) && errors?.centro_custo_codigo ? { error: errors.centro_custo_codigo } : {})}
+          disabled={!!rateio && value.tem_rateio}
           onChange={(centro) => onChange({ ...value, ...centro })}
         />
       </div>
+      {rateio && (
+        <div className="mt-4 space-y-3">
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={value.tem_rateio}
+              onChange={(e) => {
+                const on = e.target.checked;
+                onChange({ ...value, tem_rateio: on, ...(on ? { centro_custo_codigo: "", centro_custo_descricao: "" } : {}) });
+                if (!on) rateio.onArquivo(null);
+              }}
+            />
+            Esta despesa possui rateio entre centros de custo?
+          </label>
+          {value.tem_rateio && (
+            <Field label="Anexar Planilha / Documento de Rateio" required {...(errors?.tem_rateio ? { error: errors.tem_rateio } : {})}>
+              <FileUpload
+                files={rateio.arquivo ? [rateio.arquivo] : []}
+                maxFiles={1}
+                maxSizeMB={20}
+                accept={RATEIO_ACCEPT}
+                onChange={(fs) => {
+                  const f = fs[0] ?? null;
+                  if (f && !extensaoRateioValida(f.name)) {
+                    toast.error("Formato não permitido. Envie Excel, Word, PDF ou imagem (JPG/PNG).");
+                    return;
+                  }
+                  rateio.onArquivo(f);
+                }}
+              />
+            </Field>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 export function validateBlocoInicial(
   v: BlocoInicial,
+  rateio?: { arquivo: PickedFile | null },
 ): Partial<Record<keyof BlocoInicial, string>> {
   const er: Partial<Record<keyof BlocoInicial, string>> = {};
   if (!v.nome.trim()) er.nome = "Obrigatório";
@@ -121,7 +168,10 @@ export function validateBlocoInicial(
     er.email = "E-mail inválido";
   if (!v.unidade) er.unidade = "Selecione";
   if (!v.empresa) er.empresa = "Selecione";
-  if (!isCentroCustoValido(v.centro_custo_codigo, v.centro_custo_descricao))
+  if (rateio && v.tem_rateio) {
+    if (!rateio.arquivo) er.tem_rateio = "Anexe o documento de rateio";
+    else if (!extensaoRateioValida(rateio.arquivo.name)) er.tem_rateio = "Formato não permitido";
+  } else if (!isCentroCustoValido(v.centro_custo_codigo, v.centro_custo_descricao))
     er.centro_custo_codigo = "Selecione um Centro de Custo válido";
   return er;
 }

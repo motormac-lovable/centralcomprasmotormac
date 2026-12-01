@@ -164,6 +164,8 @@ export function isCentroCustoValido(codigo: unknown, descricao: unknown): boolea
 export function centroCustoLabel(data: Record<string, unknown>): string {
   const codigo = data.centro_custo_codigo;
   const descricao = data.centro_custo_descricao;
+  const r = data.rateio_arquivo as { name?: unknown } | undefined;
+  if (data.tem_rateio === true && r && typeof r.name === "string") return `📊 COM RATEIO (documento: ${r.name})`;
   return typeof codigo === "string" && codigo && typeof descricao === "string" && descricao
     ? `${codigo} - ${descricao}`
     : "Não informado";

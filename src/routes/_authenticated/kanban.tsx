@@ -1063,7 +1063,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
   const rawData = (card.data as Record<string, unknown>) ?? {};
   const itensSolicitados = Array.isArray(rawData.itens) ? (rawData.itens as ItemMaterial[]) : [];
   const COMPRAS_KEYS = ["cnpj", "peca", "operacao", "especificacao", "os", "partNumbers", "pecas", "dataEsperada"];
-  const BLOCO_KEYS = ["nome", "telefone", "email", "unidade", "empresa", "centro_custo_codigo", "centro_custo_descricao"];
+  const BLOCO_KEYS = ["nome", "telefone", "email", "unidade", "empresa", "centro_custo_codigo", "centro_custo_descricao", "tem_rateio", "rateio_arquivo"];
   // Frete: todas as informações têm exibição segmentada própria — não entram na lista genérica.
   const FRETE_KEYS = [
     "altura", "largura", "comprimento", "tipoProduto", "pesoBruto", "volumes", "valorMercadoria",

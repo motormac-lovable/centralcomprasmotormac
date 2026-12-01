@@ -4,6 +4,7 @@ import { Loader2, Send, FileCheck2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { situacaoProtocolo } from "@/lib/protocolo-readiness";
+import { temRateio } from "@/lib/rateio";
 import { Button } from "@/components/ui/button";
 import { useProtocolar } from "@/components/DadosPagamentoSection";
 import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
@@ -100,7 +101,7 @@ function ProtocoloPage() {
                     <td className="p-3 font-mono text-xs">{c.codigo_unico ?? "—"}</td>
                     <td className="p-3"><Link to="/kanban" className="hover:underline">{c.title}</Link><div className="text-xs text-muted-foreground">{c.buyer_name ?? ""}</div></td>
                     <td className="p-3">{rotuloPedido(c) ?? "—"}</td>
-                    <td className="p-3 text-xs">{d.centro_custo_codigo ? `${d.centro_custo_codigo} - ${d.centro_custo_descricao}` : "—"}</td>
+                    <td className="p-3 text-xs">{temRateio(c.data, c.kind) ? "Com rateio" : d.centro_custo_codigo ? `${d.centro_custo_codigo} - ${d.centro_custo_descricao}` : "—"}</td>
                     <td className={`p-3 text-xs ${tone}`}>
                       {s.tone === "erro" && <AlertTriangle className="mr-1 inline h-3 w-3" />}{s.label}
                       {s.pendencias.length > 0 && <ul className="mt-1 space-y-1 text-muted-foreground">{s.pendencias.map((p) => <li key={p}>{p}</li>)}</ul>}
@@ -108,6 +109,9 @@ function ProtocoloPage() {
                     </td>
                     <td className="whitespace-nowrap p-3 text-xs text-foreground">
                       {d.protocolo_pipefy?.card_id ? `#${String(d.protocolo_pipefy.card_id).replace(/^#+/, "")}` : <span className="text-muted-foreground">—</span>}
+                      {d.protocolo_pipefy?.card_id && (d.protocolo_pipefy.rateio_anexo || temRateio(c.data, c.kind)) && (
+                        <span className="ml-2 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">Rateio Anexo</span>
+                      )}
                     </td>
                     <td className="p-3 text-right">
                       {canSend && d.recebimento?.status === "confirmado" && s.tone !== "ok" && (

@@ -55,3 +55,17 @@ export async function signRequesterFile(
   if (error || !data) return null;
   return data.signedUrl;
 }
+
+/** Envia o documento de rateio (quando marcado) e devolve os campos a gravar na solicitação. */
+export async function prepararRateio(kind: string, temRateio: boolean, arquivo: PickedFile | null) {
+  if (!temRateio || !arquivo) return { tem_rateio: false as const, files: [] as RequesterFile[] };
+  const [f] = await uploadRequesterFiles(kind, [arquivo], "Documento de Rateio");
+  if (!f) throw new Error("Falha ao enviar o documento de rateio.");
+  return {
+    tem_rateio: true as const,
+    centro_custo_codigo: "",
+    centro_custo_descricao: "",
+    rateio_arquivo: { name: f.name, path: f.path, size: f.size, type: f.type },
+    files: [f],
+  };
+}

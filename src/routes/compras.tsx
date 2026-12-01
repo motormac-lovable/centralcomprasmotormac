@@ -12,7 +12,8 @@ import {
 } from "../components/forms/BlocoInicialPadrao";
 import { addHistory } from "../lib/history";
 import { createCard } from "../lib/cards";
-import { uploadRequesterFiles } from "../lib/requester-files";
+import { uploadRequesterFiles, prepararRateio } from "../lib/requester-files";
+import type { PickedFile as RateioPicked } from "../components/forms/FileUpload";
 import { maskCNPJ } from "../lib/masks";
 import { DepartamentoPicker } from "../components/forms/DepartamentoPicker";
 
@@ -46,6 +47,7 @@ const PECA_VAZIA: PecaItem = { pn: "", descricao: "", especificacao: "" };
 function ComprasPage() {
   const navigate = useNavigate();
   const [bloco, setBloco] = useState<BlocoInicial>(BLOCO_INICIAL_VAZIO);
+  const [rateioArquivo, setRateioArquivo] = useState<RateioPicked | null>(null);
   const [form, setForm] = useState({
     cnpj: "",
     departamento: "",
@@ -78,7 +80,7 @@ function ComprasPage() {
   const submit = async (e: React.FormEvent) => {
     if (submitting) return;
     e.preventDefault();
-    const blocoEr = validateBlocoInicial(bloco);
+    const blocoEr = validateBlocoInicial(bloco, { arquivo: rateioArquivo });
     const er: Record<string, string> = { ...blocoEr };
     if (form.cnpj.replace(/\D/g, "").length !== 14) er.cnpj = "CNPJ inválido";
     if (!form.departamento) er.departamento = "Selecione o departamento";
@@ -106,8 +108,10 @@ function ComprasPage() {
     }
     setSubmitting(true);
     let uploaded;
+    let rateioExtra: Awaited<ReturnType<typeof prepararRateio>> = { tem_rateio: false, files: [] };
     try {
       uploaded = await uploadRequesterFiles("compras", files);
+      rateioExtra = await prepararRateio("compras", bloco.tem_rateio, rateioArquivo);
     } catch (err) {
       toast.error("Falha ao enviar anexos: " + (err as Error).message);
       setSubmitting(false);
@@ -123,7 +127,8 @@ function ComprasPage() {
       partNumbers: pecasLimpas.map((p) => p.pn).join(", "),
       // compatibilidade: especificação consolidada dos itens
       especificacao: pecasLimpas.map((p) => `${p.pn}: ${p.especificacao}`).join(" | "),
-      files: uploaded,
+      files: [...uploaded, ...rateioExtra.files],
+      ...(({ files: _f, ...r }) => r)(rateioExtra),
     };
     try {
       await createCard({
@@ -154,7 +159,7 @@ function ComprasPage() {
       accent="var(--primary)"
     >
       <form onSubmit={submit} className="grid gap-5">
-        <BlocoInicialPadrao value={bloco} onChange={setBloco} errors={errors as Partial<Record<keyof BlocoInicial, string>>} />
+        <BlocoInicialPadrao rateio={{ arquivo: rateioArquivo, onArquivo: setRateioArquivo }} value={bloco} onChange={setBloco} errors={errors as Partial<Record<keyof BlocoInicial, string>>} />
 
         <div className="grid gap-5 md:grid-cols-2">
           <Field label="CNPJ da unidade pagadora" required error={errors.cnpj}>

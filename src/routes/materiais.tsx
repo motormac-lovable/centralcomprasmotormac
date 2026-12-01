@@ -19,7 +19,8 @@ import {
 } from "../lib/apollo-data";
 import { DepartamentoPicker } from "../components/forms/DepartamentoPicker";
 import { OrigemPicker } from "../components/forms/OrigemPicker";
-import { uploadRequesterFiles } from "../lib/requester-files";
+import { uploadRequesterFiles, prepararRateio } from "../lib/requester-files";
+import type { PickedFile as RateioPicked } from "../components/forms/FileUpload";
 
 export const Route = createFileRoute("/materiais")({
   head: () => ({
@@ -69,6 +70,7 @@ const MAX_INDICACOES = 10;
 function MateriaisPage() {
   const navigate = useNavigate();
   const [bloco, setBloco] = useState<BlocoInicial>(BLOCO_INICIAL_VAZIO);
+  const [rateioArquivo, setRateioArquivo] = useState<RateioPicked | null>(null);
   const [form, setForm] = useState({
     departamento: "",
     departamento_codigo: "",
@@ -141,7 +143,7 @@ function MateriaisPage() {
   const submit = async (e: React.FormEvent) => {
     if (submitting) return;
     e.preventDefault();
-    const blocoEr = validateBlocoInicial(bloco);
+    const blocoEr = validateBlocoInicial(bloco, { arquivo: rateioArquivo });
     const er: Record<string, string> = { ...blocoEr };
     if (!form.departamento) er.departamento = "Selecione";
     if (!form.origem) er.origem = "Selecione";
@@ -171,8 +173,10 @@ function MateriaisPage() {
     }
     setSubmitting(true);
     let uploaded;
+    let rateioExtra: Awaited<ReturnType<typeof prepararRateio>> = { tem_rateio: false, files: [] };
     try {
       uploaded = await uploadRequesterFiles("materiais", files);
+      rateioExtra = await prepararRateio("materiais", bloco.tem_rateio, rateioArquivo);
     } catch (err) {
       toast.error("Falha ao enviar anexos: " + (err as Error).message);
       setSubmitting(false);
@@ -182,7 +186,8 @@ function MateriaisPage() {
       ...bloco,
       ...form,
       itens,
-      files: uploaded,
+      files: [...uploaded, ...rateioExtra.files],
+      ...(({ files: _f, ...r }) => r)(rateioExtra),
       // compatibilidade com relatórios que esperam um único fornecedor
       fornecedorNome: form.indicacoes[0]?.nome ?? "",
       fornecedorCnpj: form.indicacoes[0]?.cnpj ?? "",
@@ -227,7 +232,7 @@ function MateriaisPage() {
       accent="oklch(0.62 0.18 200)"
     >
       <form onSubmit={submit} className="grid gap-5">
-        <BlocoInicialPadrao
+        <BlocoInicialPadrao rateio={{ arquivo: rateioArquivo, onArquivo: setRateioArquivo }}
           value={bloco}
           onChange={setBloco}
           errors={errors as Partial<Record<keyof BlocoInicial, string>>}
