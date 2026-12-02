@@ -1,3 +1,4 @@
+import { CAMPOS_OCULTOS_EXIBICAO, GRUPOS_CONTRATO, rotuloCampo, valorCampo } from "@/lib/card-fields";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1084,7 +1085,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
   const volumesFrete = Array.isArray(rawData.volumesList)
     ? (rawData.volumesList as Array<Record<string, string>>)
     : [];
-  const entries = Object.entries(rawData).filter(([k]) => !hiddenKeys.has(k));
+  const entries = Object.entries(rawData).filter(([k]) => !hiddenKeys.has(k) && !CAMPOS_OCULTOS_EXIBICAO.has(k));
   const { fullName, user, isApprover, isOwner, isAdmin, isAuditor, isBuyer } = useAuth();
   // Governança de perfis: o Aprovador NÃO decide nem escreve pelo Kanban.
   // Suas ações (justificativa + aprovar/rejeitar) são exclusivas da tela de Aprovações.
@@ -1552,12 +1553,50 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
               <Detail label="Criado em" value={new Date(card.created_at).toLocaleString("pt-BR")} />
               <Detail label="Nesta coluna desde" value={new Date(card.status_changed_at).toLocaleString("pt-BR")} />
             </div>
-            {entries.length > 0 && (
+            {card.kind === "contratos" ? (
+              <div className="mt-3 pt-3 border-t grid gap-3 sm:grid-cols-2">
+                {GRUPOS_CONTRATO.map((g) => {
+                  const itens = g.chaves.filter((k) => k in rawData);
+                  if (itens.length === 0) return null;
+                  return (
+                    <div key={g.titulo} className="rounded-lg border bg-muted/30 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">{g.titulo}</p>
+                      <dl className="grid gap-1.5 text-sm">
+                        {itens.map((k) => (
+                          <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                            <dt className="text-muted-foreground">{rotuloCampo(k)}</dt>
+                            <dd className="font-medium break-words whitespace-pre-wrap">{valorCampo(rawData[k])}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  );
+                })}
+                {(() => {
+                  const agrupadas = new Set(GRUPOS_CONTRATO.flatMap((g) => g.chaves));
+                  const outras = entries.filter(([k]) => !agrupadas.has(k));
+                  if (outras.length === 0) return null;
+                  return (
+                    <div className="rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Outras informações</p>
+                      <dl className="grid gap-1.5 text-sm">
+                        {outras.map(([k, v]) => (
+                          <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                            <dt className="text-muted-foreground">{rotuloCampo(k)}</dt>
+                            <dd className="font-medium break-words whitespace-pre-wrap">{valorCampo(v)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : entries.length > 0 && (
               <dl className="grid gap-2 text-sm mt-3 pt-3 border-t">
                 {entries.map(([k, v]) => (
                   <div key={k} className="grid grid-cols-3 gap-2">
-                    <dt className="text-muted-foreground capitalize">{k.replace(/_/g, " ")}</dt>
-                    <dd className="col-span-2 break-words whitespace-pre-wrap">{String(v ?? "—")}</dd>
+                    <dt className="text-muted-foreground">{rotuloCampo(k)}</dt>
+                    <dd className="col-span-2 break-words whitespace-pre-wrap">{valorCampo(v)}</dd>
                   </div>
                 ))}
               </dl>
