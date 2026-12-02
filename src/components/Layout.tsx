@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ProfileMenu } from "./ProfileMenu";
+import { DIRETORIA_EMAIL } from "@/lib/contratos";
 
 import { useNavBadges } from "@/hooks/useNavBadges";
 import { useToastNotifications } from "@/hooks/useToastNotifications";
@@ -145,7 +146,7 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
 
             {/* Painel de Aprovações — Aprovador, Proprietário e Auditor (este último em modo leitura) */}
-            {(isApprover || isOwner || isAdmin || isAuditor) && (
+            {(isApprover || isOwner || isAdmin || isAuditor || user?.email?.toLowerCase() === DIRETORIA_EMAIL) && (
               <NavLink
                 to="/aprovacoes"
                 active={pathname.startsWith("/aprovacoes")}

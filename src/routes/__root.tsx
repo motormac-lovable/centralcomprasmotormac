@@ -87,8 +87,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "Central de Compras Motormac" },
       { property: "og:description", content: "Plataforma centralizada de checklists e compras internas Motormac." },
       { name: "twitter:description", content: "Plataforma centralizada de checklists e compras internas Motormac." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/fab23e2a-5ced-469d-9318-c801d3c24147/id-preview-23250952--ceaa1567-f07b-4c60-9192-d42ba804cd23.lovable.app-1782919769080.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/fab23e2a-5ced-469d-9318-c801d3c24147/id-preview-23250952--ceaa1567-f07b-4c60-9192-d42ba804cd23.lovable.app-1782919769080.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
     ],

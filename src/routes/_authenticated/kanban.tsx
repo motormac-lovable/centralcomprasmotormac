@@ -36,6 +36,8 @@ import { PedidoEmailModal } from "@/components/PedidoEmailModal";
 import { getBidBuyerEmail } from "@/lib/bid-email.functions";
 import { aplicaPedidoCompra, numeroPedidoExibicao, pedidoCompraInfo } from "@/lib/purchase-order-number";
 import { emailValido, fornecedorVencedor, generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
+import { contratoAguardandoApollo, contratoDiretoria } from "@/lib/contratos";
+import { ContractOperations } from "@/components/ContractOperations";
 
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
@@ -606,6 +608,8 @@ function DraggableCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
 
 
 function StatusTag({ card }: { card: Card }) {
+  if (card.kind === "contratos" && card.status === "pedidos_gerados") return <span className="rounded px-2 py-1 text-[10px] font-semibold bg-protocol-success text-primary-foreground">CONTRATO APROVADO</span>;
+  if (contratoDiretoria(card) && card.status === "aguardando_aprovacao") return <span className="rounded px-2 py-1 text-[10px] font-semibold bg-accent text-accent-foreground">Aguardando Aprovação da Diretoria</span>;
   if (card.status === "solicitacoes_abertas") {
     const t = openSlaTag(card.created_at);
     return <Tag label={`${t.label} · ${daysSince(card.created_at)}d`} bg={t.bg} fg={t.fg} />;
@@ -696,7 +700,7 @@ function CardView({ card, dragging = false, footerSlot }: { card: Card; dragging
   const requesterLabel = decorateUserName(card.requester_name, card.requester_email, statuses);
   const approverLabel = decorateUserName(card.approver_name, null, statuses);
   return (
-    <div className={`rounded-lg border bg-card p-3 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md transition ${dragging ? "rotate-2 shadow-xl" : ""}`}>
+    <div className={`rounded-lg border ${contratoAguardandoApollo(card) ? "bg-contract-pending" : "bg-card"} p-3 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md transition ${dragging ? "rotate-2 shadow-xl" : ""}`}>
       <div className="flex items-center justify-between mb-2 gap-2">
         <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
           #{card.codigo_unico ?? "—"}
@@ -709,7 +713,7 @@ function CardView({ card, dragging = false, footerSlot }: { card: Card; dragging
       </div>
       <h4 className="text-sm font-semibold leading-snug line-clamp-2">{card.title}</h4>
       {card.summary && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{card.summary}</p>}
-      {card.status === "pedidos_gerados" && numeroPedidoExibicao(card) && (
+      {card.kind !== "contratos" && card.status === "pedidos_gerados" && numeroPedidoExibicao(card) && (
         <div className="mt-2 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:border-emerald-900 dark:text-emerald-200">
           {pedidoCompraInfo(card.data)?.numero ? `Pedido de Compra: ${numeroPedidoExibicao(card)}` : `Pedido Linx Apollo: #${numeroPedidoExibicao(card)}`}
         </div>
@@ -1073,6 +1077,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
   ];
   const hiddenKeys = new Set<string>([
     "itens", "files", "volumesList", ...BLOCO_KEYS,
+    ...(card.kind === "contratos" ? ["fluxo_contrato_diretoria", "aprovacao_diretoria", "diretoria_email", "contrato_comprador_id", "contrato_enviado_diretoria_em", "contrato_aprovado_diretoria_em", "contrato_lancado_apollo", "contrato_lancado_apollo_em"] : []),
     ...(card.kind === "compras" ? COMPRAS_KEYS : []),
     ...(card.kind === "frete" ? FRETE_KEYS : []),
   ]);
@@ -1444,7 +1449,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
             </div>
           )}
 
-          {card.status === "aguardando_aprovacao" && (
+          {card.status === "aguardando_aprovacao" && !contratoDiretoria(card) && (
             canDecide ? (
               <section className="rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold mb-3">
@@ -2060,6 +2065,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
           </section>
 
           {/* ── Documentos de Faturamento (Pedidos Gerados) ── */}
+          {card.kind === "contratos" && <ContractOperations card={card} editable={canWriteKanban} onChanged={setFreshCard} />}
           {card.status === "pedidos_gerados" && (
             <InvoiceDocumentsSection
               card={{ id: card.id, data: rawData, observations }}
@@ -2096,10 +2102,9 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
 
 
           {/* ── Avançar etapa (até "Aguardando Aprovação") ── */}
-          {!readOnly &&
+          {card.kind !== "contratos" && !readOnly &&
             (card.status === "solicitacoes_abertas" ||
-              card.status === "em_cotacao" ||
-              (card.kind === "contratos" && card.status !== "cotacoes_aprovadas" && card.status !== "cotacoes_rejeitadas" && card.status !== "pedidos_gerados")) && (
+              card.status === "em_cotacao") && (
             <AdvanceStageSection
               card={card}
               suppliers={suppliers}

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
 import { getLastVisit, markVisit, type VisitKey } from "@/lib/last-visits";
+import { DIRETORIA_EMAIL } from "@/lib/contratos";
 
 
 export function useNavBadges() {
@@ -16,7 +17,8 @@ export function useNavBadges() {
   const [mensagensCount, setMensagensCount] = useState(0);
 
   const showMinhas = (isSolicitante || isApprover) && !isBuyer && !isAdmin && !isAuditor;
-  const showAprovacoes = isApprover || isOwner || isAdmin || isAuditor;
+  const isDirector = user?.email?.toLowerCase() === DIRETORIA_EMAIL;
+  const showAprovacoes = isApprover || isOwner || isAdmin || isAuditor || isDirector;
   const showAdmin = isAdmin; // apenas Proprietário/Admin veem cadastros pendentes
   const showHistorico = isBuyer || isAuditor; // Histórico completo (compradores/auditores)
   const approverScope = isApprover && !isOwner && !isAdmin && !isBuyer;
@@ -77,7 +79,7 @@ export function useNavBadges() {
       if (showAprovacoes) {
         if (currentKey === "aprovacoes") {
           if (!cancelled) setAprovacoesCount(0);
-        } else if (isApprover && !isOwner && approverDepartments.length === 0) {
+        } else if (!isDirector && isApprover && !isOwner && approverDepartments.length === 0) {
           if (!cancelled) setAprovacoesCount(0);
         } else {
           const since = sinceIso("aprovacoes");
@@ -86,7 +88,9 @@ export function useNavBadges() {
             .select("id", { count: "exact", head: true })
             .eq("status", "aguardando_aprovacao")
             .gte("status_changed_at", since);
-          if (isApprover && !isOwner && approverDepartments.length > 0) {
+          if (isDirector && !isOwner && !isAdmin && !isAuditor) {
+            q = q.eq("kind", "contratos").eq("data->>aprovacao_diretoria", "true");
+          } else if (isApprover && !isOwner && approverDepartments.length > 0) {
             const deptList = approverDepartments.map((d) => `"${d.replace(/"/g, '\\"')}"`).join(",");
             q = q.filter("data->>departamento", "in", `(${deptList})`);
           }
@@ -161,7 +165,7 @@ export function useNavBadges() {
       supabase.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, user?.email, showMinhas, showAprovacoes, showAdmin, showHistorico, approverScope, isApprover, isOwner, approverDepartments.join("|"), pathname]);
+  }, [user?.id, user?.email, isDirector, showMinhas, showAprovacoes, showAdmin, showHistorico, approverScope, isApprover, isOwner, approverDepartments.join("|"), pathname]);
 
   return { minhasCount, aprovacoesCount, adminCount, historicoCount, mensagensCount };
 }

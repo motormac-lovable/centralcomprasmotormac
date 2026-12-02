@@ -5,6 +5,11 @@ import { useAuth } from "@/lib/auth-context";
 export const Route = createFileRoute("/_authenticated/inicio")({
   head: () => ({
     meta: [
+      { property: "og:title", content: "Painel do Comprador — Motormac" },
+      { property: "og:description", content: "Acesse o Kanban operacional ou o Dashboard de indicadores." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+
       { title: "Painel do Comprador — Motormac" },
       { name: "description", content: "Acesse o Kanban operacional ou o Dashboard de indicadores." },
     ],

@@ -26,6 +26,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-protocol-success: var(--protocol-success);
+  --color-contract-pending: var(--contract-pending);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -35,6 +36,7 @@
 }
 
 :root {
+  --contract-pending: rgba(255, 240, 0, 0.6);
   --protocol-success: #149725;
   --radius: 0.75rem;
   --background: oklch(0.985 0.003 250);

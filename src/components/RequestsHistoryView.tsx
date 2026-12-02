@@ -414,7 +414,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                           </span>
                         </td>
                         <td className="px-2 py-3 font-mono text-xs">
-                          {rotuloPedido(it) ? (
+                          {it.kind === "contratos" && it.status === "pedidos_gerados" ? <span className="text-protocol-success text-[10px] font-semibold">CONTRATO APROVADO</span> : rotuloPedido(it) ? (
                             <span className="text-emerald-700 font-semibold whitespace-nowrap">{rotuloPedido(it)}</span>
                           ) : (
                             <span className="text-muted-foreground">—</span>
@@ -512,7 +512,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                       <span className="text-muted-foreground">📅 Última movimentação: </span>
                       <span>{formatBR(it.status_changed_at || it.created_at)}</span>
                     </div>
-                    {rotuloPedido(it) && (
+                    {it.kind === "contratos" && it.status === "pedidos_gerados" ? <span className="text-protocol-success font-semibold">CONTRATO APROVADO</span> : rotuloPedido(it) && (
                       <div>
                         <span className="text-muted-foreground">Pedido: </span>
                         <span className="font-mono text-emerald-700 font-semibold">{rotuloPedido(it)}</span>

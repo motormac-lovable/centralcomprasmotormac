@@ -17,6 +17,11 @@ import logoAsset from "../assets/logo-motormac.png.asset.json";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
+      { property: "og:title", content: "Entrar ou Cadastrar — Motormac" },
+      { property: "og:description", content: "Acesso de compradores aprovados e cadastro para novos compradores." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+
       { title: "Entrar ou Cadastrar — Motormac" },
       { name: "description", content: "Acesso de compradores aprovados e cadastro para novos compradores." },
     ],

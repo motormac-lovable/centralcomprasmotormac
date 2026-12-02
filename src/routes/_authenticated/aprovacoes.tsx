@@ -11,6 +11,10 @@ import { translateError } from "@/lib/error-messages";
 import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
 import { notifyRequestRejected } from "@/lib/email-notifications.functions";
 import { aprovarCotacao } from "@/lib/approval.functions";
+import { contratoDiretoria, DIRETORIA_EMAIL } from "@/lib/contratos";
+import { executarAcaoContrato } from "@/lib/contratos.functions";
+import { ContractDetails } from "@/components/ContractDetails";
+import { Button } from "@/components/ui/button";
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
 type Kind = Database["public"]["Enums"]["card_kind"];
@@ -78,6 +82,8 @@ function AprovacoesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const notifyRejected = useServerFn(notifyRequestRejected);
   const approveQuotation = useServerFn(aprovarCotacao);
+  const contractAction = useServerFn(executarAcaoContrato);
+  const isDirector = user?.email?.toLowerCase() === DIRETORIA_EMAIL;
 
   const reload = async () => {
     setLoading(true);
@@ -97,6 +103,7 @@ function AprovacoesPage() {
 
   const visibleCards = useMemo(() => {
     return cards.filter((c) => {
+      if (contratoDiretoria(c)) return isDirector || isOwner || isAdmin || isAuditor;
       // Auditor: transparência total — vê todos os cards em aguardando aprovação.
       if (isAuditor) return true;
       // Administrador: visualiza tudo o que está pendente de aprovação.
@@ -115,10 +122,11 @@ function AprovacoesPage() {
       }
       return false;
     });
-  }, [cards, isApprover, isOwner, isAdmin, isAuditor, approverDepartments, approverCeiling]);
+  }, [cards, isApprover, isOwner, isAdmin, isAuditor, isDirector, approverDepartments, approverCeiling]);
 
   // Pode aprovar/rejeitar este card? (espelha as regras do banco)
   const canActOn = (c: Card): boolean => {
+    if (contratoDiretoria(c)) return isDirector;
     if (isOwner) return true;
     const valor = valorReferenciaAlcada(c);
     const dept = departamentoOf(c);
@@ -130,7 +138,7 @@ function AprovacoesPage() {
     return false;
   };
 
-  if (!isApprover && !isOwner && !isAdmin && !isAuditor) {
+  if (!isApprover && !isOwner && !isAdmin && !isAuditor && !isDirector) {
     return (
       <div className="mx-auto max-w-2xl px-6 py-16 text-center">
         <ShieldAlert className="h-10 w-10 mx-auto text-muted-foreground" />
@@ -143,6 +151,13 @@ function AprovacoesPage() {
   const approve = async (card: Card, selectedSupplierId: string, justificativa: string) => {
     setBusyId(card.id);
     try {
+      if (contratoDiretoria(card)) {
+        const result = await contractAction({ data: { cardId: card.id, action: "aprovar" } });
+        toast.success("Contrato aprovado pela Diretoria — enviado para Pedidos Gerados.");
+        if (result.aviso) toast.warning(result.aviso);
+        await reload();
+        return;
+      }
       const result = await approveQuotation({ data: { cardId: card.id, supplierId: selectedSupplierId, justificativa } });
       toast.success("Cotação aprovada — enviada para Pedidos Gerados.");
       if (result.aviso) toast.warning(result.aviso);
@@ -159,6 +174,18 @@ function AprovacoesPage() {
 
   const confirmReject = async (motivo: string) => {
     if (!rejecting) return;
+    if (contratoDiretoria(rejecting)) {
+      setBusyId(rejecting.id);
+      try {
+        const result = await contractAction({ data: { cardId: rejecting.id, action: "rejeitar", motivo } });
+        toast.success("Contrato rejeitado com justificativa — devolvido ao solicitante.");
+        if (result.aviso) toast.warning(result.aviso);
+        setRejecting(null);
+        await reload();
+      } catch (error) { toast.error(translateError(error, "Não foi possível rejeitar o contrato.")); }
+      finally { setBusyId(null); }
+      return;
+    }
     const rejectedId = rejecting.id;
     setBusyId(rejecting.id);
     const { error } = await (supabase as any).rpc("reject_kanban_card", {
@@ -244,8 +271,8 @@ function AprovacoesPage() {
               key={card.id}
               card={card}
               busy={busyId === card.id}
-              readOnly={isAuditor || !canActOn(card)}
-              readOnlyLabel={isAuditor ? "Auditor · modo leitura — aprovação e rejeição indisponíveis." : "Fora da sua alçada · modo leitura — aprovação e rejeição indisponíveis."}
+              readOnly={contratoDiretoria(card) ? !canActOn(card) : isAuditor || !canActOn(card)}
+              readOnlyLabel={contratoDiretoria(card) ? "Decisão exclusiva da Diretoria." : isAuditor ? "Auditor · modo leitura — aprovação e rejeição indisponíveis." : "Fora da sua alçada · modo leitura — aprovação e rejeição indisponíveis."}
               onApprove={(sid, just) => approve(card, sid, just)}
               onReject={() => setRejecting(card)}
             />
@@ -266,6 +293,7 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
   const suppliers = suppliersOf(card);
   const data = (card.data as Record<string, unknown>) ?? {};
   const attachments = attachmentsOf(card);
+  const directContract = contratoDiretoria(card);
 
   const initialChosenId = suppliers.find((s) => s.chosen)?.id ?? "";
   const [selectedId, setSelectedId] = useState<string>(initialChosenId);
@@ -300,14 +328,14 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
           <h3 className="text-lg font-semibold mt-1">{card.title}</h3>
           {card.summary && <p className="text-sm text-muted-foreground mt-0.5">{card.summary}</p>}
         </div>
-        <div className="text-right shrink-0">
+        {!directContract && <div className="text-right shrink-0">
           <div className="text-xs text-muted-foreground">{selectedSupplier ? "Valor selecionado" : "Selecione um fornecedor"}</div>
           <div className={`text-xl font-bold ${selectedSupplier ? "text-emerald-700" : "text-amber-600"}`}>
             {selectedSupplier
               ? parseValor(selectedSupplier.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
               : suppliers.length === 0 ? "Sem cotações" : "—"}
           </div>
-        </div>
+        </div>}
       </div>
 
       <div className="p-5 grid md:grid-cols-2 gap-4 text-sm">
@@ -325,7 +353,9 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
         </div>
       </div>
 
-      {suppliers.length > 0 && (
+      {directContract && <section className="px-5 pb-5"><div className="mb-4 text-xs font-semibold text-primary">Aprovação da Diretoria · {String(data.tipo ?? "Contratos")}</div><ContractDetails data={{ ...data, nome: card.requester_name ?? data.nome, email: card.requester_email ?? data.email, unidade: card.unidade ?? data.unidade, empresa: card.empresa ?? data.empresa }} /></section>}
+
+      {!directContract && suppliers.length > 0 && (
         <div className="px-5 pb-2">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">
             Mapa Comparativo de Fornecedores — selecione o vencedor
@@ -467,6 +497,11 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
       {readOnly ? (
         <div className="px-5 py-4 border-t bg-muted/30 text-xs text-muted-foreground text-right italic">
           {readOnlyLabel ?? "Auditor · modo leitura — aprovação e rejeição indisponíveis."}
+        </div>
+      ) : directContract ? (
+        <div className="px-5 py-4 border-t bg-muted/30 flex flex-wrap gap-2 justify-end">
+          <Button variant="destructive" disabled={busy} onClick={onReject}><XCircle className="h-4 w-4" />Rejeitar contrato</Button>
+          <Button disabled={busy} onClick={() => onApprove("", "")}><CheckCircle2 className="h-4 w-4" />Aprovar contrato</Button>
         </div>
       ) : (
         <div className="px-5 py-4 border-t bg-muted/30 flex flex-wrap gap-2 justify-end">

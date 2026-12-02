@@ -19,7 +19,13 @@ type RoleRow = { user_id: string; role: Database["public"]["Enums"]["app_role"] 
 type ProfileRow = { id: string; full_name: string | null; email: string | null; cpf?: string | null; phone?: string | null; is_active?: boolean | null; is_deleted?: boolean | null };
 
 export const Route = createFileRoute("/_authenticated/admin/")({
-  head: () => ({ meta: [{ title: "Painel Admin — Motormac" }] }),
+  head: () => ({ meta: [
+      { name: "description", content: "Gestão de cadastros e usuários da Central de Compras Motormac." },
+      { property: "og:title", content: "Painel Admin — Motormac" },
+      { property: "og:description", content: "Gestão de cadastros e usuários da Central de Compras Motormac." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { title: "Painel Admin — Motormac" }] }),
   component: AdminPage,
 });
 

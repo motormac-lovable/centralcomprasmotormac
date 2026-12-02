@@ -6,7 +6,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/pending")({
-  head: () => ({ meta: [{ title: "Aguardando aprovação — Motormac" }] }),
+  head: () => ({ meta: [
+      { name: "description", content: "Situação de acesso à Central de Compras Motormac." },
+      { property: "og:title", content: "Aguardando aprovação — Motormac" },
+      { property: "og:description", content: "Situação de acesso à Central de Compras Motormac." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { title: "Aguardando aprovação — Motormac" }] }),
   component: PendingPage,
 });
 

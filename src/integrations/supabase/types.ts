@@ -22,6 +22,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           departments?: string[]
@@ -54,6 +55,7 @@ export type Database = {
           status: Database["public"]["Enums"]["application_status"]
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           checklist_types?: string[]
           cpf: string
@@ -101,6 +103,7 @@ export type Database = {
           sender_role: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           buyer_name?: string | null
@@ -145,6 +148,7 @@ export type Database = {
           id: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           counter?: number
           id?: number
@@ -164,6 +168,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: number
           created_at?: string
@@ -183,17 +188,17 @@ export type Database = {
           approver_id: string | null
           approver_name: string | null
           assigned_to: string | null
-          attachments: Json
+          attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
           codigo_unico: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           empresa: string | null
           id: string
           kind: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx: string | null
-          observations: Json
+          observations: NonNullable<Json>
           order_number: string | null
           ready_for_apollo_integration: boolean
           requester_email: string | null
@@ -202,26 +207,27 @@ export type Database = {
           status: Database["public"]["Enums"]["card_status"]
           status_changed_at: string
           summary: string | null
-          suppliers: Json
+          suppliers: NonNullable<Json>
           title: string
           unidade: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approver_id?: string | null
           approver_name?: string | null
           assigned_to?: string | null
-          attachments?: Json
+          attachments?: NonNullable<Json>
           buyer_assigned_at?: string | null
           buyer_name?: string | null
           codigo_unico?: string | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           empresa?: string | null
           id?: string
           kind: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx?: string | null
-          observations?: Json
+          observations?: NonNullable<Json>
           order_number?: string | null
           ready_for_apollo_integration?: boolean
           requester_email?: string | null
@@ -230,7 +236,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["card_status"]
           status_changed_at?: string
           summary?: string | null
-          suppliers?: Json
+          suppliers?: NonNullable<Json>
           title: string
           unidade?: string | null
           updated_at?: string
@@ -239,17 +245,17 @@ export type Database = {
           approver_id?: string | null
           approver_name?: string | null
           assigned_to?: string | null
-          attachments?: Json
+          attachments?: NonNullable<Json>
           buyer_assigned_at?: string | null
           buyer_name?: string | null
           codigo_unico?: string | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           empresa?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx?: string | null
-          observations?: Json
+          observations?: NonNullable<Json>
           order_number?: string | null
           ready_for_apollo_integration?: boolean
           requester_email?: string | null
@@ -258,7 +264,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["card_status"]
           status_changed_at?: string
           summary?: string | null
-          suppliers?: Json
+          suppliers?: NonNullable<Json>
           title?: string
           unidade?: string | null
           updated_at?: string
@@ -269,17 +275,18 @@ export type Database = {
         Row: {
           fetched_at: string
           key: string
-          payload: Json
+          payload: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           fetched_at?: string
           key: string
-          payload: Json
+          payload: NonNullable<Json>
         }
         Update: {
           fetched_at?: string
           key?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -290,6 +297,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: number
           created_at?: string
@@ -324,6 +332,7 @@ export type Database = {
           original_full_name: string | null
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           cpf?: string | null
           created_at?: string
@@ -370,18 +379,19 @@ export type Database = {
           actor_user_id: string | null
           actor_user_name: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           target_user_email: string | null
           target_user_id: string | null
           target_user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_user_id?: string | null
           actor_user_name?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           target_user_email?: string | null
           target_user_id?: string | null
@@ -392,7 +402,7 @@ export type Database = {
           actor_user_id?: string | null
           actor_user_name?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           target_user_email?: string | null
           target_user_id?: string | null
@@ -406,6 +416,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -427,6 +438,7 @@ export type Database = {
           id: string | null
           is_active: boolean | null
         }
+        ComputedFields: never
         Insert: {
           email?: string | null
           full_name?: string | null
@@ -449,17 +461,17 @@ export type Database = {
           approver_id: string | null
           approver_name: string | null
           assigned_to: string | null
-          attachments: Json
+          attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
           codigo_unico: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           empresa: string | null
           id: string
           kind: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx: string | null
-          observations: Json
+          observations: NonNullable<Json>
           order_number: string | null
           ready_for_apollo_integration: boolean
           requester_email: string | null
@@ -468,7 +480,7 @@ export type Database = {
           status: Database["public"]["Enums"]["card_status"]
           status_changed_at: string
           summary: string | null
-          suppliers: Json
+          suppliers: NonNullable<Json>
           title: string
           unidade: string | null
           updated_at: string
@@ -486,17 +498,17 @@ export type Database = {
           approver_id: string | null
           approver_name: string | null
           assigned_to: string | null
-          attachments: Json
+          attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
           codigo_unico: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           empresa: string | null
           id: string
           kind: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx: string | null
-          observations: Json
+          observations: NonNullable<Json>
           order_number: string | null
           ready_for_apollo_integration: boolean
           requester_email: string | null
@@ -505,7 +517,7 @@ export type Database = {
           status: Database["public"]["Enums"]["card_status"]
           status_changed_at: string
           summary: string | null
-          suppliers: Json
+          suppliers: NonNullable<Json>
           title: string
           unidade: string | null
           updated_at: string
@@ -527,17 +539,17 @@ export type Database = {
           approver_id: string | null
           approver_name: string | null
           assigned_to: string | null
-          attachments: Json
+          attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
           codigo_unico: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           empresa: string | null
           id: string
           kind: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx: string | null
-          observations: Json
+          observations: NonNullable<Json>
           order_number: string | null
           ready_for_apollo_integration: boolean
           requester_email: string | null
@@ -546,7 +558,7 @@ export type Database = {
           status: Database["public"]["Enums"]["card_status"]
           status_changed_at: string
           summary: string | null
-          suppliers: Json
+          suppliers: NonNullable<Json>
           title: string
           unidade: string | null
           updated_at: string
@@ -560,7 +572,44 @@ export type Database = {
       }
       assign_contract_buyer: { Args: { _buyers: string[] }; Returns: string }
       can_access_card_messages: { Args: { _card_id: string }; Returns: boolean }
-      gerar_codigo_unico: { Args: never; Returns: string }
+      contract_director_action: {
+        Args: { _action: string; _card_id: string; _motivo?: string }
+        Returns: {
+          approver_id: string | null
+          approver_name: string | null
+          assigned_to: string | null
+          attachments: NonNullable<Json>
+          buyer_assigned_at: string | null
+          buyer_name: string | null
+          codigo_unico: string | null
+          created_at: string
+          data: NonNullable<Json>
+          empresa: string | null
+          id: string
+          kind: Database["public"]["Enums"]["card_kind"]
+          numero_pedido_linx: string | null
+          observations: NonNullable<Json>
+          order_number: string | null
+          ready_for_apollo_integration: boolean
+          requester_email: string | null
+          requester_id: string | null
+          requester_name: string | null
+          status: Database["public"]["Enums"]["card_status"]
+          status_changed_at: string
+          summary: string | null
+          suppliers: NonNullable<Json>
+          title: string
+          unidade: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "kanban_cards"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      gerar_codigo_unico: { Args: Record<PropertyKey, never>; Returns: string }
       get_profile_pii: {
         Args: { _user_id: string }
         Returns: {
@@ -577,7 +626,7 @@ export type Database = {
         Returns: boolean
       }
       list_profiles_with_pii: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           cpf: string
           created_at: string
@@ -599,17 +648,17 @@ export type Database = {
           approver_id: string | null
           approver_name: string | null
           assigned_to: string | null
-          attachments: Json
+          attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
           codigo_unico: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           empresa: string | null
           id: string
           kind: Database["public"]["Enums"]["card_kind"]
           numero_pedido_linx: string | null
-          observations: Json
+          observations: NonNullable<Json>
           order_number: string | null
           ready_for_apollo_integration: boolean
           requester_email: string | null
@@ -618,7 +667,7 @@ export type Database = {
           status: Database["public"]["Enums"]["card_status"]
           status_changed_at: string
           summary: string | null
-          suppliers: Json
+          suppliers: NonNullable<Json>
           title: string
           unidade: string | null
           updated_at: string

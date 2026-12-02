@@ -20,6 +20,11 @@ import type { PickedFile as RateioPicked } from "../components/forms/FileUpload"
 export const Route = createFileRoute("/frete")({
   head: () => ({
     meta: [
+      { property: "og:title", content: "Solicitação de Frete — Motormac" },
+      { property: "og:description", content: "Formulário de solicitação de cotação e agendamento de frete." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+
       { title: "Solicitação de Frete — Motormac" },
       { name: "description", content: "Formulário de solicitação de cotação e agendamento de frete." },
     ],

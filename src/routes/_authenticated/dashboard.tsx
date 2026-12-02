@@ -17,6 +17,11 @@ type Kind = Database["public"]["Enums"]["card_kind"];
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
+      { property: "og:title", content: "Dashboard Estratégico — Motormac" },
+      { property: "og:description", content: "Indicadores estratégicos e operacionais das compras Motormac." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+
       { title: "Dashboard Estratégico — Motormac" },
       { name: "description", content: "Indicadores estratégicos e operacionais das compras Motormac." },
     ],

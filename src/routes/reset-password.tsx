@@ -12,7 +12,13 @@ import { translateError } from "@/lib/error-messages";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
-    meta: [{ title: "Redefinir senha — Motormac" }],
+    meta: [
+      { name: "description", content: "Recuperação segura de acesso à Central de Compras Motormac." },
+      { property: "og:title", content: "Redefinir senha — Motormac" },
+      { property: "og:description", content: "Recuperação segura de acesso à Central de Compras Motormac." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { title: "Redefinir senha — Motormac" }],
   }),
   component: ResetPasswordPage,
 });

@@ -13,6 +13,8 @@ import { addHistory } from "../lib/history";
 import { createCard } from "../lib/cards";
 import { uploadRequesterFiles } from "../lib/requester-files";
 import { maskCNPJ, maskMoney } from "../lib/masks";
+import { TIPOS_CONTRATO, regrasContrato } from "@/lib/contratos";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/contratos")({
   head: () => ({
@@ -28,11 +30,7 @@ export const Route = createFileRoute("/contratos")({
   component: ContratosPage,
 });
 
-const tipos = [
-  "Contrato novo",
-  "Aditivo",
-  "Retificação",
-];
+const tipos = TIPOS_CONTRATO;
 
 function ContratosPage() {
   const navigate = useNavigate();
@@ -49,6 +47,7 @@ function ContratosPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const regras = regrasContrato(f.tipo);
 
   const submit = async (e: React.FormEvent) => {
     if (submitting) return;
@@ -57,13 +56,13 @@ function ContratosPage() {
     const er: Record<string, string> = { ...blocoEr };
     if (!f.objeto.trim()) er.objeto = "Obrigatório";
     if (!f.tipo) er.tipo = "Obrigatório";
-    if (f.tipo !== "Contrato novo" && !f.contratoAnterior.trim())
+    if (regras.anteriorObrigatorio && !f.contratoAnterior.trim())
       er.contratoAnterior = "Obrigatório para aditivo/retificação";
     if (!f.razaoSocial.trim()) er.razaoSocial = "Obrigatório";
     if (!f.validacaoGestor) er.validacaoGestor = "Obrigatório";
     if (!f.nomeGestor.trim()) er.nomeGestor = "Obrigatório";
     if (!f.validacaoJuridica) er.validacaoJuridica = "Obrigatório";
-    if (contrato.length === 0) er.contrato = "Envie o contrato assinado";
+    if (regras.anexoObrigatorio && contrato.length === 0) er.contrato = "Envie o contrato assinado";
     if (!f.dataInicio) er.dataInicio = "Obrigatório";
     if (!f.dataFim) er.dataFim = "Obrigatório";
     if (!f.valorMensal.trim()) er.valorMensal = "Obrigatório";
@@ -80,14 +79,14 @@ function ContratosPage() {
       // Uploads em paralelo: envio mais rápido.
       [uploadedContrato, uploadedFinanceiro] = await Promise.all([
         uploadRequesterFiles("contratos", contrato, "Contrato assinado"),
-        uploadRequesterFiles("contratos", financeiro, "Validação financeira"),
+        uploadRequesterFiles("contratos", regras.financeiroDispensado ? [] : financeiro, "Validação financeira"),
       ]);
     } catch (err) {
       toast.error("Falha ao enviar anexos: " + (err as Error).message);
       setSubmitting(false);
       return;
     }
-    const payload = { ...bloco, ...f, files: [...uploadedContrato, ...uploadedFinanceiro] };
+    const payload = { ...bloco, ...f, fluxo_contrato_diretoria: true, files: [...uploadedContrato, ...uploadedFinanceiro] };
     try {
       await createCard({
         kind: "contratos",
@@ -132,7 +131,7 @@ function ContratosPage() {
                   name="tipo"
                   className="accent-primary"
                   checked={f.tipo === t}
-                  onChange={() => set("tipo", t)}
+                  onChange={() => { set("tipo", t); setErrors((prev) => { const next = { ...prev }; delete next.contratoAnterior; delete next.contrato; return next; }); }}
                 />
                 <span className="text-sm">{t}</span>
               </label>
@@ -142,10 +141,11 @@ function ContratosPage() {
 
         <Field
           label="Número do contrato anterior"
+          required={regras.anteriorObrigatorio}
           hint="Para Inclusão de aditivo ou Retificação de saldo, informar o número do contrato existente é obrigatório."
           error={errors.contratoAnterior}
         >
-          <input className={inputCls} value={f.contratoAnterior} onChange={(e) => set("contratoAnterior", e.target.value)} />
+          <input aria-label="Número do contrato anterior" required={regras.anteriorObrigatorio} className={inputCls} value={f.contratoAnterior} onChange={(e) => set("contratoAnterior", e.target.value)} />
         </Field>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -183,19 +183,19 @@ function ContratosPage() {
 
         <Field
           label="Upload do Contrato Assinado"
-          required
+          required={regras.anexoObrigatorio}
           hint="O contrato deve possuir assinatura da CONTRATADA e da CONTRATANTE. Assinaturas digitais devem ser certificadas."
           error={errors.contrato}
         >
           <FileUpload files={contrato} onChange={setContrato} maxFiles={2} maxSizeMB={100} accept=".pdf,.doc,.docx,image/*" />
         </Field>
 
-        <Field
+        {!regras.financeiroDispensado && <Field
           label="Validação do Financeiro"
           hint="O fornecedor foi validado pelo financeiro e está cadastrado no sistema? Anexe a validação."
         >
           <FileUpload files={financeiro} onChange={setFinanceiro} maxFiles={1} maxSizeMB={10} />
-        </Field>
+        </Field>}
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <Field label="Data de início" required error={errors.dataInicio}>
@@ -238,13 +238,13 @@ function ContratosPage() {
         </Field>
 
         <div className="flex justify-stretch md:justify-end pt-2">
-          <button
+          <Button
             type="submit"
             disabled={submitting}
             className="inline-flex w-full md:w-auto items-center justify-center rounded-md bg-primary px-6 py-2.5 md:py-1.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 transition"
           >
             {submitting ? "Enviando…" : "Enviar solicitação"}
-          </button>
+          </Button>
         </div>
       </form>
     </FormShell>

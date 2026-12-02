@@ -11,7 +11,13 @@ type CardRow = Database["public"]["Tables"]["kanban_cards"]["Row"];
 type Kind = Database["public"]["Enums"]["card_kind"];
 
 export const Route = createFileRoute("/_authenticated/admin/relatorios")({
-  head: () => ({ meta: [{ title: "Relatórios de Auditoria e Gestão — Motormac" }] }),
+  head: () => ({ meta: [
+      { name: "description", content: "Relatórios operacionais e de auditoria da Central de Compras Motormac." },
+      { property: "og:title", content: "Relatórios de Auditoria e Gestão — Motormac" },
+      { property: "og:description", content: "Relatórios operacionais e de auditoria da Central de Compras Motormac." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { title: "Relatórios de Auditoria e Gestão — Motormac" }] }),
   component: RelatoriosPage,
 });
 
