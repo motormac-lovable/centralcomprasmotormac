@@ -133,7 +133,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfileLoading(true);
       }
       setSession(s);
-      setTimeout(() => loadRoles(s?.user.id, s), 0);
+      // Mesmo usuário (TOKEN_REFRESHED, sync entre abas): revalida em silêncio.
+      setTimeout(() => loadRoles(s?.user.id, s, { silent: true }), 0);
     });
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);

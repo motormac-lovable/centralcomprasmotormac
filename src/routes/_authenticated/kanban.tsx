@@ -132,7 +132,10 @@ function KanbanPage() {
   }, [cards, open]);
 
 
-  if (loading) {
+  // Depois da primeira carga, não desmonta o painel em revalidações (preserva modais e digitação).
+  const shownRef = useRef(false);
+  if (!loading) shownRef.current = true;
+  if (loading && !shownRef.current) {
     return (
       <div className="mx-auto max-w-2xl px-6 py-16 text-center text-sm text-muted-foreground">
         Carregando painel…
