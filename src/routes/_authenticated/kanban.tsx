@@ -1,4 +1,4 @@
-import { CAMPOS_OCULTOS_EXIBICAO, GRUPOS_CONTRATO, rotuloCampo, valorCampo } from "@/lib/card-fields";
+import { CAMPOS_INTERNOS_CONTRATO, CAMPOS_OCULTOS_EXIBICAO, rotuloCampo, valorCampo } from "@/lib/card-fields";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -39,6 +39,7 @@ import { aplicaPedidoCompra, numeroPedidoExibicao, pedidoCompraInfo } from "@/li
 import { emailValido, fornecedorVencedor, generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
 import { contratoAguardandoApollo, contratoDiretoria } from "@/lib/contratos";
 import { ContractOperations } from "@/components/ContractOperations";
+import { ContractDataSections } from "@/components/ContractDetails";
 
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
@@ -1078,7 +1079,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
   ];
   const hiddenKeys = new Set<string>([
     "itens", "files", "volumesList", ...BLOCO_KEYS,
-    ...(card.kind === "contratos" ? ["fluxo_contrato_diretoria", "aprovacao_diretoria", "diretoria_email", "contrato_comprador_id", "contrato_enviado_diretoria_em", "contrato_aprovado_diretoria_em", "contrato_lancado_apollo", "contrato_lancado_apollo_em"] : []),
+    ...(card.kind === "contratos" ? [...CAMPOS_INTERNOS_CONTRATO] : []),
     ...(card.kind === "compras" ? COMPRAS_KEYS : []),
     ...(card.kind === "frete" ? FRETE_KEYS : []),
   ]);
@@ -1554,42 +1555,8 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
               <Detail label="Nesta coluna desde" value={new Date(card.status_changed_at).toLocaleString("pt-BR")} />
             </div>
             {card.kind === "contratos" ? (
-              <div className="mt-3 pt-3 border-t grid gap-3 sm:grid-cols-2">
-                {GRUPOS_CONTRATO.map((g) => {
-                  const itens = g.chaves.filter((k) => k in rawData);
-                  if (itens.length === 0) return null;
-                  return (
-                    <div key={g.titulo} className="rounded-lg border bg-muted/30 p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">{g.titulo}</p>
-                      <dl className="grid gap-1.5 text-sm">
-                        {itens.map((k) => (
-                          <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
-                            <dt className="text-muted-foreground">{rotuloCampo(k)}</dt>
-                            <dd className="font-medium break-words whitespace-pre-wrap">{valorCampo(rawData[k])}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  );
-                })}
-                {(() => {
-                  const agrupadas = new Set(GRUPOS_CONTRATO.flatMap((g) => g.chaves));
-                  const outras = entries.filter(([k]) => !agrupadas.has(k));
-                  if (outras.length === 0) return null;
-                  return (
-                    <div className="rounded-lg border bg-muted/30 p-3 sm:col-span-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Outras informações</p>
-                      <dl className="grid gap-1.5 text-sm">
-                        {outras.map(([k, v]) => (
-                          <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
-                            <dt className="text-muted-foreground">{rotuloCampo(k)}</dt>
-                            <dd className="font-medium break-words whitespace-pre-wrap">{valorCampo(v)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  );
-                })()}
+              <div className="mt-3 pt-3 border-t">
+                <ContractDataSections data={rawData} />
               </div>
             ) : entries.length > 0 && (
               <dl className="grid gap-2 text-sm mt-3 pt-3 border-t">

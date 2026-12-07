@@ -30,3 +30,24 @@ export const GRUPOS_CONTRATO: Array<{ titulo: string; chaves: string[] }> = [
   { titulo: "Vigência e valores", chaves: ["dataInicio", "dataFim", "valorMensal", "valorTotal"] },
   { titulo: "Governança", chaves: ["nomeGestor", "validacaoGestor", "validacaoJuridica", "validacaoFinanceira"] },
 ];
+
+export const CAMPOS_INTERNOS_CONTRATO = new Set([
+  "fluxo_contrato_diretoria", "aprovacao_diretoria", "diretoria_email", "contrato_comprador_id",
+  "contrato_enviado_diretoria_em", "contrato_aprovado_diretoria_em", "contrato_lancado_apollo",
+  "contrato_lancado_apollo_em",
+]);
+
+const CAMPOS_CONTRATO_EXIBIDOS_SEPARADAMENTE = new Set([
+  "nome", "telefone", "email", "unidade", "empresa", "centro_custo_codigo", "centro_custo_descricao",
+  "tem_rateio", "rateio_arquivo", "itens", "files", "volumesList",
+]);
+
+// Fonte única para o card e a aprovação: nenhum dado livre preenchido pelo solicitante é omitido.
+export function camposContratoVisiveis(data: unknown): Array<[string, unknown]> {
+  const d = (data ?? {}) as Record<string, unknown>;
+  return Object.entries(d).filter(([key]) =>
+    !CAMPOS_OCULTOS_EXIBICAO.has(key) &&
+    !CAMPOS_INTERNOS_CONTRATO.has(key) &&
+    !CAMPOS_CONTRATO_EXIBIDOS_SEPARADAMENTE.has(key)
+  );
+}

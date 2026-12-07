@@ -294,6 +294,7 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
   const data = (card.data as Record<string, unknown>) ?? {};
   const attachments = attachmentsOf(card);
   const directContract = contratoDiretoria(card);
+  const isContract = card.kind === "contratos";
 
   const initialChosenId = suppliers.find((s) => s.chosen)?.id ?? "";
   const [selectedId, setSelectedId] = useState<string>(initialChosenId);
@@ -328,7 +329,7 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
           <h3 className="text-lg font-semibold mt-1">{card.title}</h3>
           {card.summary && <p className="text-sm text-muted-foreground mt-0.5">{card.summary}</p>}
         </div>
-        {!directContract && <div className="text-right shrink-0">
+        {!isContract && <div className="text-right shrink-0">
           <div className="text-xs text-muted-foreground">{selectedSupplier ? "Valor selecionado" : "Selecione um fornecedor"}</div>
           <div className={`text-xl font-bold ${selectedSupplier ? "text-emerald-700" : "text-amber-600"}`}>
             {selectedSupplier
@@ -338,7 +339,7 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
         </div>}
       </div>
 
-      <div className="p-5 grid md:grid-cols-2 gap-4 text-sm">
+      {!isContract && <div className="p-5 grid md:grid-cols-2 gap-4 text-sm">
         <div className="space-y-1">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Solicitante</div>
           <div>{card.requester_name ?? "—"}</div>
@@ -351,9 +352,9 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mt-2">Aguardando desde</div>
           <div className="text-xs">{new Date(card.status_changed_at).toLocaleString("pt-BR")}</div>
         </div>
-      </div>
+      </div>}
 
-      {directContract && <section className="px-5 pb-5"><div className="mb-4 text-xs font-semibold text-primary">Aprovação da Diretoria · {String(data.tipo ?? "Contratos")}</div><ContractDetails data={{ ...data, nome: card.requester_name ?? data.nome, email: card.requester_email ?? data.email, unidade: card.unidade ?? data.unidade, empresa: card.empresa ?? data.empresa }} /></section>}
+      {isContract && <section className="p-5"><div className="mb-4 text-xs font-semibold text-primary">{directContract ? "Aprovação da Diretoria" : "Dados completos do contrato"} · {String(data.tipo ?? "Contratos")}</div><ContractDetails data={{ ...data, nome: card.requester_name ?? data.nome, email: card.requester_email ?? data.email, unidade: card.unidade ?? data.unidade, empresa: card.empresa ?? data.empresa }} createdAt={card.created_at} statusChangedAt={card.status_changed_at} /></section>}
 
       {!directContract && suppliers.length > 0 && (
         <div className="px-5 pb-2">
@@ -475,9 +476,9 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
               )}
             </div>
 
-            <div className="px-5 pb-4">
+            {(!directContract || attachments.length > 0) && <div className="px-5 pb-4">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-2 flex items-center gap-1">
-                <Paperclip className="h-3.5 w-3.5" /> Anexos da Cotação ({attachments.length})
+                <Paperclip className="h-3.5 w-3.5" /> {directContract ? "Anexos do comprador" : "Anexos da Cotação"} ({attachments.length})
               </div>
               {attachments.length === 0 ? (
                 <div className="rounded-lg border border-dashed bg-muted/30 px-3 py-3 text-xs text-muted-foreground">
@@ -488,7 +489,7 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
                   {attachments.map((a) => <AttachmentRow key={a.path} att={a} bucket="orcamentos" />)}
                 </ul>
               )}
-            </div>
+            </div>}
           </>
         );
       })()}
