@@ -29,8 +29,9 @@ export async function notificarContrato(admin: SupabaseClient<Database>, card: C
     }
     const valid = Array.from(recipients).map((e) => e.trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
     if (!valid.length) return "Contrato salvo, mas não há e-mail válido para a notificação.";
-    const status = action === "enviar" ? "aguardando Aprovação da Diretoria" : action === "aprovar" ? "aprovado pela Diretoria" : "rejeitado pela Diretoria";
     const d = (card.data ?? {}) as Record<string, unknown>;
+    const authority = d.contrato_decisao_autoridade === "Desenvolvedor" ? "pelo Desenvolvedor" : "pela Diretoria";
+    const status = action === "enviar" ? "aguardando Aprovação da Diretoria" : action === "aprovar" ? `aprovado ${authority}` : `rejeitado ${authority}`;
     const subject = `Contrato #${card.codigo_unico ?? card.id} ${status}`;
     const body = [subject, "", ...dadosContrato({ ...d, nome: card.requester_name ?? d.nome, email: card.requester_email ?? d.email, empresa: card.empresa ?? d.empresa, unidade: card.unidade ?? d.unidade }).map(([k, v]) => `${k}: ${v}`),
       ...(action === "rejeitar" ? ["", `Justificativa: ${String(d.contrato_rejeicao_motivo ?? "")}`] : []),

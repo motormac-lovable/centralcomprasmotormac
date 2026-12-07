@@ -34,7 +34,7 @@ export const GRUPOS_CONTRATO: Array<{ titulo: string; chaves: string[] }> = [
 export const CAMPOS_INTERNOS_CONTRATO = new Set([
   "fluxo_contrato_diretoria", "aprovacao_diretoria", "diretoria_email", "contrato_comprador_id",
   "contrato_enviado_diretoria_em", "contrato_aprovado_diretoria_em", "contrato_lancado_apollo",
-  "contrato_lancado_apollo_em",
+  "contrato_lancado_apollo_em", "contrato_decisao_autoridade",
 ]);
 
 const CAMPOS_CONTRATO_EXIBIDOS_SEPARADAMENTE = new Set([

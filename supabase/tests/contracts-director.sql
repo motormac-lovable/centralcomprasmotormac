@@ -20,6 +20,17 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.contract_director_action(c.id,'rejeitar','Motivo de teste'); EXCEPTION WHEN OTHERS THEN IF SQLERRM <> 'Decisão exclusiva da Diretoria' THEN RAISE; END IF; denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'Rejeição fora da Diretoria'; END IF;
+ -- Desenvolvedor/Proprietário: aprova retificação e rejeita contrato novo sem documento físico.
+ INSERT INTO public.kanban_cards(codigo_unico,kind,title,status,data)
+ VALUES('TESTE-DIR-004','contratos','TESTE DESENVOLVEDOR RETIFICACAO','aguardando_aprovacao',
+ '{"tipo":"Retificação de saldo de contrato","fluxo_contrato_diretoria":true,"aprovacao_diretoria":true}') RETURNING * INTO c;
+ done := public.contract_director_action(c.id,'aprovar','');
+ IF done.status <> 'pedidos_gerados' OR done.data->>'contrato_decisao_autoridade' <> 'Desenvolvedor' THEN RAISE EXCEPTION 'Desenvolvedor não aprovou retificação autorizada'; END IF;
+ INSERT INTO public.kanban_cards(codigo_unico,kind,title,status,data)
+ VALUES('TESTE-DIR-005','contratos','TESTE DESENVOLVEDOR SEM DOCUMENTO','aguardando_aprovacao',
+ '{"tipo":"Contrato novo sem documento físico","fluxo_contrato_diretoria":true,"aprovacao_diretoria":true}') RETURNING * INTO c;
+ sent := public.contract_director_action(c.id,'rejeitar','Justificativa transacional');
+ IF sent.status <> 'solicitacoes_abertas' OR sent.data->>'aprovacao_diretoria' <> 'false' OR sent.data->>'contrato_decisao_autoridade' <> 'Desenvolvedor' THEN RAISE EXCEPTION 'Desenvolvedor não rejeitou contrato autorizado'; END IF;
  INSERT INTO public.kanban_cards(codigo_unico,kind,title,status,data) VALUES('TESTE-DIR-002','contratos','TESTE TRANSACIONAL APOLLO','pedidos_gerados','{}') RETURNING * INTO c;
  done := public.contract_director_action(c.id,'apollo','');
  IF done.status <> 'pedidos_gerados' OR done.data->>'contrato_lancado_apollo' <> 'true' OR done.data->>'contrato_lancado_apollo_em' IS NULL THEN RAISE EXCEPTION 'Lançamento Apollo incorreto'; END IF;
@@ -29,6 +40,6 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.contract_director_action(c.id,'enviar',''); EXCEPTION WHEN OTHERS THEN IF SQLERRM <> 'Ação exclusiva de Contratos' THEN RAISE; END IF; denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'Fluxo de Contratos alterou Frete'; END IF;
- RAISE NOTICE 'Roteamento, restrição da Diretoria, entrada manual, Apollo idempotente e isolamento de categorias: OK';
+ RAISE NOTICE 'Diretoria, dois tipos do Desenvolvedor, entrada manual, Apollo idempotente e isolamento de categorias: OK';
 END $test$;
 ROLLBACK;

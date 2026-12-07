@@ -572,6 +572,10 @@ export type Database = {
       }
       assign_contract_buyer: { Args: { _buyers: string[] }; Returns: string }
       can_access_card_messages: { Args: { _card_id: string }; Returns: boolean }
+      can_decide_contract: {
+        Args: { _tipo: string; _user_id: string }
+        Returns: boolean
+      }
       contract_director_action: {
         Args: { _action: string; _card_id: string; _motivo?: string }
         Returns: {

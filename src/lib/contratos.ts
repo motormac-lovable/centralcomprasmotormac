@@ -11,6 +11,13 @@ export function contratoDiretoria(card: { kind: string; data: unknown }): boolea
   const d = card.data as Record<string, unknown> | null;
   return card.kind === "contratos" && d?.aprovacao_diretoria === true;
 }
+export function podeDecidirContrato(card: { kind: string; data: unknown }, autoridade: { isDirector: boolean; isOwner: boolean }): boolean {
+  if (!contratoDiretoria(card)) return false;
+  if (autoridade.isDirector) return true;
+  if (!autoridade.isOwner) return false;
+  const d = card.data as Record<string, unknown>;
+  return ["Contrato novo sem documento físico", "Retificação de saldo de contrato", "Retificação"].includes(String(d.tipo ?? ""));
+}
 export function contratoAguardandoApollo(card: { kind: string; status: string; data: unknown }): boolean {
   const d = card.data as Record<string, unknown> | null;
   return card.kind === "contratos" && card.status === "pedidos_gerados" && d?.contrato_lancado_apollo !== true;

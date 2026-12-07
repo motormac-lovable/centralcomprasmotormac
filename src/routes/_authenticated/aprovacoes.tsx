@@ -11,7 +11,7 @@ import { translateError } from "@/lib/error-messages";
 import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
 import { notifyRequestRejected } from "@/lib/email-notifications.functions";
 import { aprovarCotacao } from "@/lib/approval.functions";
-import { contratoDiretoria, DIRETORIA_EMAIL } from "@/lib/contratos";
+import { contratoDiretoria, DIRETORIA_EMAIL, podeDecidirContrato } from "@/lib/contratos";
 import { executarAcaoContrato } from "@/lib/contratos.functions";
 import { ContractDetails } from "@/components/ContractDetails";
 import { Button } from "@/components/ui/button";
@@ -126,7 +126,7 @@ function AprovacoesPage() {
 
   // Pode aprovar/rejeitar este card? (espelha as regras do banco)
   const canActOn = (c: Card): boolean => {
-    if (contratoDiretoria(c)) return isDirector;
+    if (contratoDiretoria(c)) return podeDecidirContrato(c, { isDirector, isOwner });
     if (isOwner) return true;
     const valor = valorReferenciaAlcada(c);
     const dept = departamentoOf(c);
@@ -153,7 +153,7 @@ function AprovacoesPage() {
     try {
       if (contratoDiretoria(card)) {
         const result = await contractAction({ data: { cardId: card.id, action: "aprovar" } });
-        toast.success("Contrato aprovado pela Diretoria — enviado para Pedidos Gerados.");
+        toast.success(isDirector ? "Contrato aprovado pela Diretoria — enviado para Pedidos Gerados." : "Contrato aprovado pelo Desenvolvedor — enviado para Pedidos Gerados.");
         if (result.aviso) toast.warning(result.aviso);
         await reload();
         return;
@@ -178,7 +178,7 @@ function AprovacoesPage() {
       setBusyId(rejecting.id);
       try {
         const result = await contractAction({ data: { cardId: rejecting.id, action: "rejeitar", motivo } });
-        toast.success("Contrato rejeitado com justificativa — devolvido ao solicitante.");
+        toast.success(isDirector ? "Contrato rejeitado pela Diretoria — devolvido ao solicitante." : "Contrato rejeitado pelo Desenvolvedor — devolvido ao solicitante.");
         if (result.aviso) toast.warning(result.aviso);
         setRejecting(null);
         await reload();
@@ -272,7 +272,7 @@ function AprovacoesPage() {
               card={card}
               busy={busyId === card.id}
               readOnly={contratoDiretoria(card) ? !canActOn(card) : isAuditor || !canActOn(card)}
-              readOnlyLabel={contratoDiretoria(card) ? "Decisão exclusiva da Diretoria." : isAuditor ? "Auditor · modo leitura — aprovação e rejeição indisponíveis." : "Fora da sua alçada · modo leitura — aprovação e rejeição indisponíveis."}
+              readOnlyLabel={contratoDiretoria(card) ? "Decisão exclusiva da Diretoria ou do Desenvolvedor, somente nos tipos autorizados." : isAuditor ? "Auditor · modo leitura — aprovação e rejeição indisponíveis." : "Fora da sua alçada · modo leitura — aprovação e rejeição indisponíveis."}
               onApprove={(sid, just) => approve(card, sid, just)}
               onReject={() => setRejecting(card)}
             />
