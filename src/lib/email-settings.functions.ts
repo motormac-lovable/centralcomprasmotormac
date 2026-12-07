@@ -52,3 +52,32 @@ export const saveEmailSettings = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível salvar a configuração de e-mails.");
     return { ok: true };
   });
+
+export const sendTestEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ to: z.string().trim().email("E-mail inválido.").max(255) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+    const { sendRawEmail, loadEmailSettings } = await import("@/lib/mail-transport.server");
+    const s = await loadEmailSettings();
+    const b64 = (v: string) => Buffer.from(v, "utf-8").toString("base64");
+    const metodo = s.mode === "manual" ? `Manual (${s.smtp_host}:${s.smtp_port})` : "Gmail";
+    const body = `Este é um e-mail de teste da Central de Compras Motormac.\r\nMétodo de disparo: ${metodo}\r\nEnviado em: ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`;
+    const msg = [
+      "From: Central de Compras Motormac <centraldecomprasmotormac@gmail.com>",
+      `To: ${data.to}`,
+      `Subject: =?UTF-8?B?${b64("Teste de e-mail - Central de Compras Motormac")}?=`,
+      "MIME-Version: 1.0",
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      b64(body),
+    ].join("\r\n");
+    const res = await sendRawEmail(Buffer.from(msg, "utf-8").toString("base64url"));
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      console.error("[email teste]", res.status, txt);
+      return { ok: false as const, error: `Não foi possível enviar o e-mail de teste (código ${res.status}). Verifique a configuração salva.` };
+    }
+    return { ok: true as const };
+  });

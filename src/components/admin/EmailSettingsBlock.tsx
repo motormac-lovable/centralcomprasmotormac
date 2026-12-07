@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { getEmailSettings, saveEmailSettings } from "@/lib/email-settings.functions";
+import { getEmailSettings, saveEmailSettings, sendTestEmail } from "@/lib/email-settings.functions";
 import { translateError } from "@/lib/error-messages";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export function EmailSettingsBlock() {
   const load = useServerFn(getEmailSettings);
@@ -15,6 +16,22 @@ export function EmailSettingsBlock() {
   const [password, setPassword] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sendTest = useServerFn(sendTestEmail);
+  const [testOpen, setTestOpen] = useState(false);
+  const [testTo, setTestTo] = useState("");
+  const [testing, setTesting] = useState(false);
+
+  const onTest = async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testTo.trim())) { toast.error("Informe um e-mail válido."); return; }
+    setTesting(true);
+    try {
+      const r = await sendTest({ data: { to: testTo.trim() } });
+      if (r.ok) { toast.success(`E-mail de teste enviado para ${testTo.trim()}.`); setTestOpen(false); }
+      else toast.error(r.error);
+    } catch (e) {
+      toast.error(translateError(e, "Não foi possível enviar o e-mail de teste."));
+    } finally { setTesting(false); }
+  };
 
   useEffect(() => {
     load().then((s) => {
@@ -74,11 +91,31 @@ export function EmailSettingsBlock() {
           </>
         )}
       </div>
-      <div className="mt-4 flex justify-end">
+      <div className="mt-4 flex justify-end gap-2">
+        <button type="button" onClick={() => setTestOpen(true)} className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">
+          Teste
+        </button>
         <button type="button" onClick={onSave} disabled={busy} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">
           {busy ? "Salvando..." : "Salvar configuração"}
         </button>
       </div>
+      <Dialog open={testOpen} onOpenChange={setTestOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Enviar e-mail de teste</DialogTitle>
+            <DialogDescription>Usa a configuração salva. Salve antes se tiver alterado algum campo.</DialogDescription>
+          </DialogHeader>
+          <label className="grid gap-1 text-sm"><span className="font-medium">Enviar para</span>
+            <input className={field} type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="nome@motormac.com.br"
+              onKeyDown={(e) => { if (e.key === "Enter") onTest(); }} autoFocus /></label>
+          <DialogFooter>
+            <button type="button" onClick={() => setTestOpen(false)} className="rounded-md border px-4 py-2 text-sm">Cancelar</button>
+            <button type="button" onClick={onTest} disabled={testing} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">
+              {testing ? "Enviando..." : "Enviar teste"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
