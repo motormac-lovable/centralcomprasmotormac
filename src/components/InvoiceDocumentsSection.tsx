@@ -15,6 +15,8 @@ import {
 } from "@/lib/invoice-documents";
 import { translateError } from "@/lib/error-messages";
 import { copyBrowserText } from "@/lib/browser-compat";
+import { useServerFn } from "@tanstack/react-start";
+import { extrairDadosPagamento } from "@/lib/pipefy.functions";
 
 type CardShape = {
   id: string;
@@ -117,6 +119,8 @@ export function InvoiceDocumentsSection({
   const [copied, setCopied] = useState(false);
   const nfInput = useRef<HTMLInputElement>(null);
   const boletoInput = useRef<HTMLInputElement>(null);
+  const extrair = useServerFn(extrairDadosPagamento);
+  const [lendoChave, setLendoChave] = useState(false);
 
   const persist = async (
     patch: Partial<Pick<Faturamento, "notas_fiscais" | "boletos" | "xml">>,
@@ -183,6 +187,7 @@ export function InvoiceDocumentsSection({
         if (kind === "nf") setNotas(next);
         else setBoletos(next);
         toast.success(`${uploaded.length} arquivo(s) enviado(s).`);
+        if (kind === "nf" && editable && !xml.trim()) void lerChave(next);
       } else {
         await Promise.all(uploaded.map((f) => removeInvoiceFile(f.path)));
       }
@@ -193,6 +198,20 @@ export function InvoiceDocumentsSection({
       if (kind === "nf" && nfInput.current) nfInput.current.value = "";
       if (kind === "boleto" && boletoInput.current) boletoInput.current.value = "";
     }
+  };
+
+  /** Lê automaticamente a chave de 44 dígitos da NF anexada; se falhar, o comprador digita. */
+  const lerChave = async (notasAtuais: InvoiceFile[]) => {
+    setLendoChave(true);
+    try {
+      const r = await extrair({ data: { card_id: card.id } });
+      if (r.ok && r.chave_nfe) {
+        const fat = await persist({ notas_fiscais: notasAtuais, xml: r.chave_nfe },
+          `📑 Chave da NF-e lida automaticamente do PDF anexado (${author ?? "Comprador"}).`);
+        if (fat) { setXml(r.chave_nfe); setXmlDirty(false); toast.success("Chave da NF-e preenchida a partir do PDF. Confira."); }
+      } else toast.warning("Não foi possível ler a chave da NF-e. Informe-a manualmente.");
+    } catch { toast.warning("Não foi possível ler a chave da NF-e. Informe-a manualmente."); }
+    finally { setLendoChave(false); }
   };
 
   const handleDelete = async (kind: "nf" | "boleto", file: InvoiceFile) => {
@@ -353,7 +372,7 @@ export function InvoiceDocumentsSection({
             />
             <div className="flex items-center justify-end gap-2">
               <span className="text-[11px] text-muted-foreground">
-                {xml.trim().length} caracteres{xmlDirty ? " · será salvo ao clicar em Salvar" : ""}
+                {lendoChave ? "Lendo a chave no PDF… · " : ""}{xml.trim().length} caracteres{xmlDirty ? " · será salvo ao clicar em Salvar" : ""}
               </span>
             </div>
           </div>

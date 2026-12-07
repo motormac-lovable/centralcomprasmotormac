@@ -99,6 +99,7 @@ export const extrairDadosPagamento = createServerFn({ method: "POST" })
       "Extraia dos documentos fiscais brasileiros abaixo (NF e boletos) os dados de pagamento. " +
       "numero_nf: número da nota (só dígitos, sem zeros à esquerda). valor_documento: valor total da NF em reais com ponto decimal (ex 1234.56). " +
       "fornecedor: razão social do emitente/beneficiário. boletos: um item por boleto/parcela com valor (ponto decimal) e vencimento (YYYY-MM-DD). " +
+      "chave_nfe: chave de acesso da NF-e com exatamente 44 dígitos (somente números, sem espaços); vazio se não localizar. " +
       "Leia a data do campo Vencimento de cada boleto; não confunda com emissão/processamento e não invente datas. Se não localizar, retorne vencimento vazio. " +
       "Se a XML/chave de acesso estiver informada use-a para conferir o número: " + (fat.xml ?? "não informada") }];
     for (const a of arquivos) {
@@ -119,7 +120,7 @@ export const extrairDadosPagamento = createServerFn({ method: "POST" })
         model: "google/gemini-3.8-flash",
         messages: [{ role: "user", content }],
         tools: [{ type: "function", function: { name: "dados", parameters: { type: "object", properties: {
-          numero_nf: { type: "string" }, valor_documento: { type: "string" }, fornecedor: { type: "string" },
+          numero_nf: { type: "string" }, chave_nfe: { type: "string" }, valor_documento: { type: "string" }, fornecedor: { type: "string" },
           boletos: { type: "array", items: { type: "object", properties: { valor: { type: "string" }, vencimento: { type: "string" } } } },
         }, required: ["numero_nf", "valor_documento"] } } }],
         tool_choice: { type: "function", function: { name: "dados" } },
@@ -133,6 +134,7 @@ export const extrairDadosPagamento = createServerFn({ method: "POST" })
     try {
       const x = JSON.parse(j.choices[0].message.tool_calls[0].function.arguments);
       return { ok: true as const, numero_nf: String(x.numero_nf ?? ""), valor_documento: String(x.valor_documento ?? ""), fornecedor: String(x.fornecedor ?? ""),
+        chave_nfe: (() => { const k = String(x.chave_nfe ?? "").replace(/\D/g, ""); return k.length === 44 ? k : ""; })(),
         boletos: (Array.isArray(x.boletos) ? x.boletos : []).map((b: any) => ({ valor: String(b?.valor ?? ""), vencimento: normalizarVencimento(b?.vencimento) })) as { valor: string; vencimento: string }[] };
     } catch { return { ok: false as const, erro: "Resposta da leitura inválida." }; }
   });

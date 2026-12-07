@@ -74,7 +74,7 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot, 
         if (r.fornecedor && !venc.fornecedor) n.fornecedor = r.fornecedor;
         if (manual || !s.numero_nf) n.numero_nf = r.numero_nf.replace(/^0+/, "");
         if (r.valor_documento && (manual || !saved.valor_documento)) n.valor_documento = r.valor_documento;
-        const bols = r.boletos.filter((b) => parseValor(b.valor) > 0);
+        const bols = r.boletos.filter((b) => parseValor(b.valor) > 0 || !!b.vencimento);
         if (bols.length >= 2) { n.condicao_de_pagamento = "Boleto"; n.parcelado = true; n.parcelas_detalhe = bols.slice(0, 12).map((b, i) => ({ numero: i + 1, valor: b.valor, vencimento: b.vencimento })); }
         else if (bols.length === 1) {
           if (!saved.condicao_de_pagamento) n.condicao_de_pagamento = "Boleto";
@@ -83,7 +83,7 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot, 
         return n;
       });
       toast.success("Dados preenchidos a partir da NF e do boleto. Confira antes de salvar.");
-      if (r.boletos.some((b) => !b.vencimento)) toast.warning("Não foi possível identificar todos os vencimentos. Confira os boletos e use Ler NF e boleto novamente.");
+      if (r.boletos.some((b) => !b.vencimento)) toast.warning("Não foi possível identificar todos os vencimentos. Informe o vencimento manualmente.");
     } catch { if (manual) toast.error("Não foi possível ler os documentos."); }
     finally { setLendo(false); }
   };
@@ -101,6 +101,17 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot, 
     void lerDocumentos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ro, temNf]);
+  // Nova NF ou boleto anexado: tenta ler de novo; o vencimento continua editável se a leitura falhar.
+  const qtdDocs = (fat.notas_fiscais?.length ?? 0) + (fat.boletos?.length ?? 0);
+  const qtdAnterior = useRef(qtdDocs);
+  useEffect(() => {
+    const antes = qtdAnterior.current;
+    qtdAnterior.current = qtdDocs;
+    if (ro || qtdDocs <= antes) return;
+    jaLeu.current = true;
+    void lerDocumentos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qtdDocs, ro]);
   const set = <K extends keyof DadosPagamento>(k: K, v: DadosPagamento[K]) => setD((s) => ({ ...s, [k]: v }));
   const parcelas = d.parcelas_detalhe ?? [];
   const setQtd = (n: number) => {
@@ -176,7 +187,7 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot, 
 
         {!parc && <Field label="Data de vencimento" required>
           <input aria-label="Data de vencimento" type="date" className={inputCls} value={d.data_vencimento ?? ""}
-            readOnly={c === "Boleto"} onChange={(e) => set("data_vencimento", e.target.value)} />
+            onChange={(e) => set("data_vencimento", e.target.value)} />
         </Field>}
         {c === "Boleto" && !temBoleto && (
           <p className="md:col-span-2 self-end text-xs text-destructive">Anexe o boleto acima.</p>
@@ -201,7 +212,7 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot, 
                     <input className={inputCls} inputMode="decimal" value={p.valor} onChange={(e) => set("parcelas_detalhe", parcelas.map((x, j) => j === i ? { ...x, valor: e.target.value } : x))} />
                   </Field>
                   <Field label={`Vencimento da parcela ${i + 1}`} required>
-                    <input aria-label={`Vencimento da parcela ${i + 1}`} type="date" className={inputCls} value={p.vencimento ?? ""} readOnly={c === "Boleto"}
+                    <input aria-label={`Vencimento da parcela ${i + 1}`} type="date" className={inputCls} value={p.vencimento ?? ""}
                       onChange={(e) => set("parcelas_detalhe", parcelas.map((x, j) => j === i ? { ...x, vencimento: e.target.value } : x))} />
                   </Field>
                 </div>
