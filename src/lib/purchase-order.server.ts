@@ -1,3 +1,4 @@
+import { sendRawEmail, mailReady } from "@/lib/mail-transport.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generatePurchaseOrderNumber, pedidoCompraInfo, type PedidoCompraInfo } from "@/lib/purchase-order-number";
 import { emailValido, fornecedorVencedor, generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
@@ -98,7 +99,7 @@ export async function modeloEmailPedido(admin: Admin, cardId: string) {
 async function enviarEmail(admin: Admin, card: CardRow, numero: string, to: string, nome: string, override?: EmailOverride) {
   const lovableKey = process.env.LOVABLE_API_KEY;
   const gmailKey = process.env.GOOGLE_MAIL_API_KEY_1 || process.env.GOOGLE_MAIL_API_KEY;
-  if (!lovableKey || !gmailKey) throw new Error("Serviço de e-mail não configurado.");
+  if (!(await mailReady())) throw new Error("Serviço de e-mail não configurado.");
   const cc = override ? (override.cc ?? "") : await emailComprador(admin, card.buyer_name);
   const subject = override?.subject || `Aprovação de Orçamento e Pedido de Compra N° ${numero} - Grupo Motormac`;
   const body = override?.body || corpoEmailFornecedor(nome || "Fornecedor", card.codigo_unico ?? "—", numero);
@@ -133,11 +134,7 @@ async function enviarEmail(admin: Admin, card: CardRow, numero: string, to: stri
   }
   lines.push(`--${mix}--`, "");
   const raw = Buffer.from(lines.join("\r\n"), "utf-8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const res = await fetch("https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gmailKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw }),
-  });
+  const res = await sendRawEmail(raw);
   if (!res.ok) {
     console.error("[pedido-compra] gmail", res.status, await res.text().catch(() => ""));
     throw new Error("Não foi possível enviar o e-mail ao fornecedor.");

@@ -122,7 +122,7 @@ export const notifyApproversPending = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const lovableKey = process.env.LOVABLE_API_KEY;
     const gmailKey = (process.env.GOOGLE_MAIL_API_KEY_1 || process.env.GOOGLE_MAIL_API_KEY);
-    if (!lovableKey || !gmailKey) {
+    if (!(await (await import("@/lib/mail-transport.server")).mailReady())) {
       console.error("[email] Missing LOVABLE_API_KEY or GOOGLE_MAIL_API_KEY");
       return { ok: false, sent: 0, reason: "missing_credentials" as const };
     }
@@ -196,18 +196,7 @@ export const notifyApproversPending = createServerFn({ method: "POST" })
       Array.from(recipients).map(async (to) => {
         try {
           const raw = encodeRfc2822(to, subject, html);
-          const res = await fetch(
-            "https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send",
-            {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${lovableKey}`,
-                "X-Connection-Api-Key": gmailKey,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({ raw }),
-            },
-          );
+          const res = await (await import("@/lib/mail-transport.server")).sendRawEmail(raw);
           if (!res.ok) {
             const body = await res.text();
             errors.push(`[${to}] Não foi possível enviar a notificação por e-mail (código ${res.status}).`);
@@ -229,20 +218,9 @@ const rejectSchema = z.object({
   cardId: z.string().uuid(),
 });
 
-async function sendGmail(to: string, subject: string, html: string, lovableKey: string, gmailKey: string) {
+async function sendGmail(to: string, subject: string, html: string, _lovableKey?: string, _gmailKey?: string) {
   const raw = encodeRfc2822(to, subject, html);
-  const res = await fetch(
-    "https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": gmailKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ raw }),
-    },
-  );
+  const res = await (await import("@/lib/mail-transport.server")).sendRawEmail(raw);
   if (!res.ok) {
     const body = await res.text();
     console.error("Falha no envio de e-mail", res.status, body);
@@ -255,7 +233,7 @@ export const notifyRequestRejected = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const lovableKey = process.env.LOVABLE_API_KEY;
     const gmailKey = (process.env.GOOGLE_MAIL_API_KEY_1 || process.env.GOOGLE_MAIL_API_KEY);
-    if (!lovableKey || !gmailKey) {
+    if (!(await (await import("@/lib/mail-transport.server")).mailReady())) {
       console.error("[email] Missing LOVABLE_API_KEY or GOOGLE_MAIL_API_KEY");
       return { ok: false, sent: 0, reason: "missing_credentials" as const };
     }
@@ -406,7 +384,7 @@ export const notifyUserApproved = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const lovableKey = process.env.LOVABLE_API_KEY;
     const gmailKey = (process.env.GOOGLE_MAIL_API_KEY_1 || process.env.GOOGLE_MAIL_API_KEY);
-    if (!lovableKey || !gmailKey) {
+    if (!(await (await import("@/lib/mail-transport.server")).mailReady())) {
       console.error("[email] Missing LOVABLE_API_KEY or GOOGLE_MAIL_API_KEY");
       return { ok: false, reason: "missing_credentials" as const };
     }

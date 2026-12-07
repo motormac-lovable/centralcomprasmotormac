@@ -1,3 +1,4 @@
+import { sendRawEmail, mailReady } from "@/lib/mail-transport.server";
 import { translateError } from "@/lib/error-messages";
 
 const SENDER = "centraldecomprasmotormac@gmail.com";
@@ -29,7 +30,7 @@ export async function enviarEmailRecebimento(admin: any, card: any): Promise<{ o
   try {
     const lovableKey = process.env.LOVABLE_API_KEY;
     const gmailKey = process.env.GOOGLE_MAIL_API_KEY_1 || process.env.GOOGLE_MAIL_API_KEY;
-    if (!lovableKey || !gmailKey) return { ok: false, erro: "Credenciais de e-mail não configuradas." };
+    if (!(await mailReady())) return { ok: false, erro: "Credenciais de e-mail não configuradas." };
     let para: string | null = card.requester_email ?? null;
     if (!emailOk(para) && card.requester_id) {
       const { data: p } = await admin.from("profiles").select("email").eq("id", card.requester_id).maybeSingle();
@@ -55,11 +56,7 @@ export async function enviarEmailRecebimento(admin: any, card: any): Promise<{ o
       b64(corpoRecebimento(codigo)),
     ].join("\r\n");
     const raw = b64(lines).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    const res = await fetch("https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gmailKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ raw }),
-    });
+    const res = await sendRawEmail(raw);
     if (!res.ok) {
       console.error("[email recebimento]", res.status, await res.text());
       return { ok: false, erro: `Não foi possível enviar o e-mail ao solicitante (código ${res.status}).` };

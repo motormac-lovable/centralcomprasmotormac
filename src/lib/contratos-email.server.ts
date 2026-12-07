@@ -1,3 +1,4 @@
+import { sendRawEmail, mailReady } from "@/lib/mail-transport.server";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dadosContrato, DIRETORIA_EMAIL } from "./contratos";
@@ -9,7 +10,7 @@ export async function notificarContrato(admin: SupabaseClient<Database>, card: C
   try {
     const key = process.env["LOVABLE_API_KEY"];
     const gmail = process.env["GOOGLE_MAIL_API_KEY_1"] || process.env["GOOGLE_MAIL_API_KEY"];
-    if (!key || !gmail) return "Contrato salvo, mas as credenciais de e-mail não estão configuradas.";
+    if (!(await mailReady())) return "Contrato salvo, mas as credenciais de e-mail não estão configuradas.";
     const recipients = new Set<string>();
     if (action === "enviar") recipients.add(DIRETORIA_EMAIL);
     else {
@@ -38,10 +39,7 @@ export async function notificarContrato(admin: SupabaseClient<Database>, card: C
       "", "Central de Compras Motormac", "https://centralcomprasmotormac.lovable.app/aprovacoes"].join("\r\n");
     await Promise.all(Array.from(new Set(valid)).map(async (to) => {
       const message = [`From: Central de Compras Motormac <centraldecomprasmotormac@gmail.com>`, `To: ${to}`, `Subject: =?UTF-8?B?${b64(subject)}?=`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(body)].join("\r\n");
-      const response = await fetch("https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send", {
-        method: "POST", headers: { Authorization: `Bearer ${key}`, "X-Connection-Api-Key": gmail, "Content-Type": "application/json" },
-        body: JSON.stringify({ raw: b64(message).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") }),
-      });
+      const response = await sendRawEmail(b64(message).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
       if (!response.ok) {
         console.error("[contratos] Falha de notificação", response.status, await response.text());
         throw new Error(`Não foi possível enviar a notificação do contrato (código ${response.status}).`);
