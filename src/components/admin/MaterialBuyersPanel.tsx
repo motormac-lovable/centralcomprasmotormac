@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { MATERIAIS_APOLLO } from "@/lib/apollo-data";
 import { MATERIAL_BUYER, MATERIAL_BUYERS } from "@/lib/apollo-buyers";
+import { classeMaterial } from "@/lib/apollo-classes";
 import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { translateError } from "@/lib/error-messages";
 
@@ -15,7 +16,10 @@ type Suggestion = {
 
 const LIMITE = 300;
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const INDEX = MATERIAIS_APOLLO.map((m) => ({ ...m, chave: norm(`${m.codigo} ${m.descricao}`) }));
+const INDEX = MATERIAIS_APOLLO.map((m) => {
+  const { categoria, grupo } = classeMaterial(m.codigo);
+  return { ...m, categoria, grupo, chave: norm(`${m.codigo} ${m.descricao} ${categoria} ${grupo} ${MATERIAL_BUYER[m.codigo] ?? ""}`) };
+});
 
 /** Materiais por compradora: busca instantânea, reclassificação (Admin/Proprietário) e sugestões (Comprador). */
 export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
@@ -63,7 +67,10 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
   const filtrados = useMemo(() => {
     const termos = norm(busca).split(/\s+/).filter(Boolean);
     return INDEX.filter((m) => {
-      if (termos.length && !termos.every((t) => m.chave.includes(t))) return false;
+      if (termos.length) {
+        const linha = `${m.chave} ${norm(atual(m.codigo))} ${norm(pendentes.get(m.codigo) ?? "")} ${overrides[m.codigo] ? "reclassificado" : "padrao"}`;
+        if (!termos.every((t) => linha.includes(t))) return false;
+      }
       if (filtroBuyer && (filtroBuyer === "__sem" ? atual(m.codigo) !== "" : atual(m.codigo) !== filtroBuyer)) return false;
       if (filtroSit === "reclass" && !overrides[m.codigo]) return false;
       if (filtroSit === "pend" && !pendentes.has(m.codigo)) return false;
@@ -164,7 +171,7 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
       <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px_200px]">
         <label className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por código ou qualquer palavra do material…"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por código, descrição, grupo, categoria ou compradora…"
             className="w-full rounded-md border bg-background py-2 pl-8 pr-3 text-sm" />
         </label>
         <select value={filtroBuyer} onChange={(e) => setFiltroBuyer(e.target.value)} className="rounded-md border bg-background px-2 py-2 text-sm">
@@ -211,7 +218,15 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
                 <tr key={m.codigo} className="border-t hover:bg-muted/30">
                   <td className="p-2"><input type="checkbox" checked={sel.has(m.codigo)} onChange={() => toggle(m.codigo)} aria-label={`Selecionar ${m.codigo}`} /></td>
                   <td className="p-2 font-mono text-xs">{m.codigo}</td>
-                  <td className="p-2">{m.descricao}</td>
+                  <td className="p-2">
+                    <div>{m.descricao}</div>
+                    {(m.grupo || m.categoria) && (
+                      <div className="mt-0.5 flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+                        {m.grupo && <span className="rounded bg-muted px-1.5">Grupo: {m.grupo}</span>}
+                        {m.categoria && <span className="rounded bg-muted px-1.5">Categoria: {m.categoria}</span>}
+                      </div>
+                    )}
+                  </td>
                   <td className="p-2">
                     {canManage ? (
                       <select value={atual(m.codigo)} disabled={busy}
