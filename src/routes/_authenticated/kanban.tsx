@@ -42,6 +42,13 @@ import { contratoAguardandoApollo, contratoDiretoria } from "@/lib/contratos";
 import { ContractOperations } from "@/components/ContractOperations";
 import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { ContractDataSections } from "@/components/ContractDetails";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { lotInfo, lotItems, splitParent, itemLotState, lotProgress } from "@/lib/quotation-lots";
+import { useLotFamily } from "@/lib/use-lot-family";
+import { criarLoteCotacao, enviarLoteAprovacao, descartarLoteCotacao } from "@/lib/quotation-lots.functions";
+import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
+import { LotSupplierPrices } from "@/components/LotSupplierPrices";
 
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
@@ -462,7 +469,7 @@ function KanbanPage() {
                 label={col.label}
                 tone={col.tone}
                 bg={col.bg}
-                allCards={cards.filter((c) => c.status === col.id)}
+                allCards={cards.filter((c) => c.status === col.id && !(lotInfo(c.data) && c.status === "em_cotacao"))}
                 query={columnQueries[col.id]}
                 onQueryChange={(q) => setColumnQueries((prev) => ({ ...prev, [col.id]: q }))}
                 onOpen={setOpen}
@@ -476,7 +483,7 @@ function KanbanPage() {
         <DragOverlay>{activeCard && <CardView card={activeCard} dragging />}</DragOverlay>
       </DndContext>
 
-      {open && <CardModal card={open} onClose={() => setOpen(null)} onMove={moveCard} />}
+      {open && <CardModal key={open.id} card={open} onClose={() => setOpen(null)} onMove={moveCard} onOpenRelated={setOpen} />}
     </div>
   );
 }
@@ -568,7 +575,7 @@ function Column({
 
 function DraggableCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
   const { isAuditor, isApprover, isBuyer, isAdmin, isOwner } = useAuth();
-  const canDrag = !isAuditor && !isApprover && (isBuyer || isAdmin || isOwner);
+  const canDrag = !isAuditor && !isApprover && (isBuyer || isAdmin || isOwner) && !splitParent(card.data) && !lotInfo(card.data);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id, disabled: !canDrag });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [bidOpen, setBidOpen] = useState(false);
@@ -712,7 +719,7 @@ function CardView({ card, dragging = false, footerSlot }: { card: Card; dragging
     <div className={`rounded-lg border ${contratoAguardandoApollo(card) ? "bg-contract-pending" : "bg-card"} p-3 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md transition ${dragging ? "rotate-2 shadow-xl" : ""}`}>
       <div className="flex items-center justify-between mb-2 gap-2">
         <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
-          #{card.codigo_unico ?? "—"}
+          {lotInfo(card.data) ? card.title : `#${card.codigo_unico ?? "—"}`}
         </span>
         <StatusTag card={card} />
       </div>
@@ -909,7 +916,7 @@ function HistoryModal({ card, onClose }: { card: Card; onClose: () => void }) {
               <h3 className="text-lg font-semibold tracking-tight">Detalhes da Solicitação</h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              <span className="font-mono font-semibold text-primary">#{card.codigo_unico ?? "—"}</span>
+              <span className="font-mono font-semibold text-primary">{lotInfo(card.data) ? card.title : `#${card.codigo_unico ?? "—"}`}</span>
               {" · "}{KIND_LABEL[card.kind]} · {card.title}
             </p>
           </div>
@@ -1052,7 +1059,7 @@ type ItemMaterial = {
   unidadeMedida: string;
 };
 
-function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: () => void; onMove: (c: Card, s: Status) => Promise<void> }) {
+function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: Card; onClose: () => void; onMove: (c: Card, s: Status) => Promise<void>; onOpenRelated: (c: Card) => void }) {
   // Defesa: sempre buscar o registro fresco do banco ao abrir o card,
   // garantindo que o "data" (incluindo materiais escolhidos pelo solicitante)
   // permaneça fixado no card em todas as etapas do Kanban.
@@ -1074,6 +1081,26 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
   const card: Card = freshCard ?? cardProp;
   const Icon = iconFor[card.kind];
   const rawData = (card.data as Record<string, unknown>) ?? {};
+  const family = useLotFamily(card);
+  const lot = lotInfo(rawData);
+  const isSplitParent = splitParent(rawData) || family.lots.length > 0 && !lot;
+  const multiItems = !lot && card.kind !== "contratos" && lotItems(rawData).length > 1;
+  const progress = lotProgress(lotItems(rawData).length, family.lots);
+  const [selectedItems, setSelectedItems] = useState<number[]>([]);
+  const [lotBusy, setLotBusy] = useState(false);
+  const createLot = useServerFn(criarLoteCotacao);
+  const sendLot = useServerFn(enviarLoteAprovacao);
+  const discardLot = useServerFn(descartarLoteCotacao);
+  const notifyLotApprovers = useServerFn(notifyApproversPending);
+  useEffect(() => {
+    const current = lot ? family.lots.find(l => l.child_id === cardProp.id)?.card : family.parent;
+    if (current?.id === cardProp.id) setFreshCard(current);
+  }, [family.parent, family.lots, cardProp.id]);
+  const itemSelection = (index: number) => {
+    const state = itemLotState(index, family.lots);
+    return <Checkbox aria-label={`Selecionar item ${index + 1} para lote`} disabled={!state.available || !canWriteKanban || card.status !== "em_cotacao" || !!family.error || family.loading || lotBusy} checked={state.available && selectedItems.includes(index)} onCheckedChange={checked => setSelectedItems(prev => checked ? [...prev, index] : prev.filter(i => i !== index))} />;
+  };
+  const itemState = (index: number) => { const state = itemLotState(index, family.lots); return <span className={`text-xs ${state.bought ? "text-protocol-success bg-protocol-success/10 rounded px-2 py-1 font-semibold inline-block" : "text-muted-foreground"}`}>{state.label}</span>; };
   const itensSolicitados = Array.isArray(rawData.itens) ? (rawData.itens as ItemMaterial[]) : [];
   const COMPRAS_KEYS = ["cnpj", "peca", "operacao", "especificacao", "os", "partNumbers", "pecas", "dataEsperada"];
   const BLOCO_KEYS = ["nome", "telefone", "email", "unidade", "empresa", "centro_custo_codigo", "centro_custo_descricao", "tem_rateio", "rateio_arquivo"];
@@ -1085,7 +1112,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
     "departamento", "departamento_codigo", "observacoesCarga",
   ];
   const hiddenKeys = new Set<string>([
-    "itens", "files", "volumesList", ...BLOCO_KEYS,
+    "itens", "files", "volumesList", "lote_cotacao", "fracionamento", ...BLOCO_KEYS,
     ...(card.kind === "contratos" ? [...CAMPOS_INTERNOS_CONTRATO] : []),
     ...(card.kind === "compras" ? COMPRAS_KEYS : []),
     ...(card.kind === "frete" ? FRETE_KEYS : []),
@@ -1104,9 +1131,9 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
   const EDITABLE_STATUSES: Status[] = ["solicitacoes_abertas", "em_cotacao"];
   const isLocked = !EDITABLE_STATUSES.includes(card.status);
   const readOnly = !canWriteKanban || isLocked;
-  const canEditItens = canWriteKanban && !isLocked && card.status === "em_cotacao";
+  const canEditItens = canWriteKanban && !isLocked && card.status === "em_cotacao" && !lot && !isSplitParent && !family.loading;
   const canQuickReject =
-    canWriteKanban &&
+    canWriteKanban && !lot && !isSplitParent &&
     (card.status === "solicitacoes_abertas" || card.status === "em_cotacao");
   const statuses = useUserStatuses();
   const requesterLabel = decorateUserName(card.requester_name, card.requester_email, statuses);
@@ -1420,7 +1447,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">
-                #{card.codigo_unico ?? "—"}
+                {lotInfo(card.data) ? card.title : `#${card.codigo_unico ?? "—"}`}
               </span>
               <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{KIND_LABEL[card.kind]}</span>
               <StatusTag card={card} />
@@ -1453,12 +1480,12 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
               <div>
                 <strong>Card em modo somente-leitura.</strong>{" "}
                 Após entrar em <em>Aguardando Aprovação</em>, os campos, fornecedores e anexos ficam bloqueados por governança.
-                Para reajustar valores, mova o card de volta para <em>Em cotação</em>.
+                {lot || isSplitParent ? "Acompanhe cada decisão e seus documentos nos lotes vinculados." : <>Para reajustar valores, mova o card de volta para <em>Em cotação</em>.</>}
               </div>
             </div>
           )}
 
-          {card.status === "aguardando_aprovacao" && !contratoDiretoria(card) && (
+          {card.status === "aguardando_aprovacao" && !contratoDiretoria(card) && !isSplitParent && (
             canDecide ? (
               <section className="rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold mb-3">
@@ -1703,6 +1730,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
           )}
 
           {/* ── Detalhes da solicitação de Peças ── */}
+          {multiItems && <section className="space-y-2"><p className="text-sm font-semibold">Atendido: {progress.bought} de {progress.total} itens ({progress.percent}% concluído)</p><progress aria-label="Progresso de atendimento" max={progress.total} value={progress.bought} className="w-full h-2 accent-primary"/>{family.error && <p className="text-destructive text-sm">{family.error}</p>}</section>}
           {card.kind === "compras" && (
             <section>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
@@ -1730,18 +1758,22 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
                     <table className="w-full text-sm">
                       <thead className="bg-muted/50 text-xs text-muted-foreground">
                         <tr>
+                          {multiItems && <th className="px-3 py-2 text-left">Selecionar</th>}
                           <th className="px-3 py-2 text-left">Part Number</th>
                           <th className="px-3 py-2 text-left">Descrição do Item</th>
                           <th className="px-3 py-2 text-left">Especificação Técnica</th>
+                          {multiItems && <th className="px-3 py-2 text-left">Atendimento</th>}
                           {canEditItens && <th className="px-3 py-2 w-12 text-center">Ações</th>}
                         </tr>
                       </thead>
                       <tbody>
                         {pecasList.map((p, i) => (
                           <tr key={`${p.pn}-${i}`} className="border-t align-top">
+                            {multiItems && <td className="px-3 py-2">{itemSelection(i)}</td>}
                             <td className="px-3 py-2 font-mono text-xs">{p.pn || "—"}</td>
                             <td className="px-3 py-2">{p.descricao || "—"}</td>
                             <td className="px-3 py-2 text-xs">{p.especificacao || "—"}</td>
+                            {multiItems && <td className="px-3 py-2">{itemState(i)}</td>}
                             {canEditItens && (
                               <td className="px-3 py-2 text-center">
                                 <button
@@ -1829,20 +1861,24 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 text-xs text-muted-foreground">
                       <tr>
+                        {multiItems && <th className="px-3 py-2 text-left">Selecionar</th>}
                         <th className="px-3 py-2 text-left">Código</th>
                         <th className="px-3 py-2 text-left">Descrição</th>
                         <th className="px-3 py-2 text-right">Qtd.</th>
                         <th className="px-3 py-2 text-left">Unidade</th>
+                        {multiItems && <th className="px-3 py-2 text-left">Atendimento</th>}
                         <th className="px-3 py-2 w-12 text-center">Ações</th>
                       </tr>
                     </thead>
                     <tbody>
                       {itensSolicitados.map((it, i) => (
                         <tr key={i} className="border-t">
+                          {multiItems && <td className="px-3 py-2">{itemSelection(i)}</td>}
                           <td className="px-3 py-2 font-mono text-xs">{it.codigo || "—"}</td>
                           <td className="px-3 py-2">{it.material || "—"}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{it.quantidade || "—"}</td>
                           <td className="px-3 py-2">{it.unidadeMedida || "—"}</td>
+                          {multiItems && <td className="px-3 py-2">{itemState(i)}</td>}
                           <td className="px-3 py-2 text-center">
                             {canEditItens && (
                               <button
@@ -1954,6 +1990,13 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
 
 
           {/* ── Arquivos do solicitante (anexos originários do formulário) ── */}
+          {multiItems && card.status === "em_cotacao" && canWriteKanban && <Button disabled={lotBusy || family.loading || !!family.error || !selectedItems.some(i => itemLotState(i, family.lots).available)} onClick={async () => {
+            setLotBusy(true);
+            try { const child = await createLot({data:{parentId:card.id,indices:selectedItems.filter(i => itemLotState(i, family.lots).available)}}); toast.success("Lote criado com os itens selecionados."); onOpenRelated(child); }
+            catch(e) { toast.error(translateError(e,"Não foi possível criar o lote.")); await family.refresh(); }
+            finally { setLotBusy(false); }
+          }}><Plus className="size-4"/> Criar Lote de Cotação com Itens Selecionados</Button>}
+          {(isSplitParent || lot) && <QuotationLotsSummary card={card} onOpen={onOpenRelated}/>}
           <RequesterFilesSection rawData={rawData} />
 
 
@@ -2014,7 +2057,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
           )}
 
           {/* ── Solicitar Orçamento (Em cotação) ── */}
-          {card.status === "em_cotacao" && canWriteKanban && (
+          {card.status === "em_cotacao" && canWriteKanban && !isSplitParent && (
             <section className="rounded-xl border bg-muted/30 p-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -2079,7 +2122,7 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
 
           {/* ── Documentos de Faturamento (Pedidos Gerados) ── */}
           {card.kind === "contratos" && <ContractOperations card={card} editable={canWriteKanban} onChanged={setFreshCard} />}
-          {card.status === "pedidos_gerados" && (
+          {card.status === "pedidos_gerados" && !isSplitParent && (
             <InvoiceDocumentsSection
               card={{ id: card.id, data: rawData, observations }}
               editable={canWriteKanban}
@@ -2103,9 +2146,10 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
 
 
           {/* ── Suppliers map (Em cotação and onwards) ── */}
-          {card.status !== "solicitacoes_abertas" && (
+          {card.status !== "solicitacoes_abertas" && !isSplitParent && (
             <SuppliersTable
               suppliers={suppliers}
+              lot={!!lot}
               readOnly={readOnly}
               onChange={upsertSupplier}
               onDelete={deleteSupplier}
@@ -2113,9 +2157,20 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
             />
           )}
 
+          {lot && <LotSupplierPrices data={rawData} suppliers={suppliers} attachments={attachments} readOnly={readOnly} onChange={upsertSupplier}/>}
+          {lot && !readOnly && <div className="flex flex-wrap gap-2"><Button disabled={lotBusy} onClick={async()=>{
+            setLotBusy(true);
+            try { await sendLot({data:{childId:card.id}}); toast.success("Lote enviado para aprovação."); onClose(); void notifyLotApprovers({data:{cardId:card.id, departamento:typeof rawData.departamento === 'string' ? rawData.departamento : ''}}).catch(e=>console.error(translateError(e,"Falha ao notificar aprovadores do lote."))); }
+            catch(e) { toast.error(translateError(e,"Não foi possível enviar o lote.")); }
+            finally { setLotBusy(false); }
+          }}><Send className="size-4"/> Enviar Lote para Aprovação</Button><Button variant="outline" disabled={lotBusy} onClick={async()=>{
+            const motivo=window.prompt('Informe o motivo para descartar o rascunho do lote:');if(!motivo?.trim())return;
+            setLotBusy(true);try{await discardLot({data:{childId:card.id,motivo}});toast.success('Rascunho descartado; itens disponíveis para nova cotação.');onClose();}catch(e){toast.error(translateError(e,'Não foi possível descartar o lote.'));}finally{setLotBusy(false);}
+          }}><Trash2 className="size-4"/> Descartar rascunho</Button></div>}
+
 
           {/* ── Avançar etapa (até "Aguardando Aprovação") ── */}
-          {card.kind !== "contratos" && !readOnly &&
+          {card.kind !== "contratos" && !readOnly && !lot && !isSplitParent &&
             (card.status === "solicitacoes_abertas" ||
               card.status === "em_cotacao") && (
             <AdvanceStageSection
@@ -2195,10 +2250,11 @@ function CardModal({ card: cardProp, onClose, onMove }: { card: Card; onClose: (
 }
 
 function SuppliersTable({
-  suppliers, readOnly = false, onChange, onDelete, onChoose,
+  suppliers, readOnly = false, onChange, onDelete, onChoose, lot = false,
 }: {
   suppliers: Supplier[];
   readOnly?: boolean;
+  lot?: boolean;
   onChange: (s: Supplier) => void;
   onDelete: (id: string) => void;
   onChoose: (id: string) => void;
@@ -2284,7 +2340,7 @@ function SuppliersTable({
                     </>
                   ) : (
                     <>
-                      <td className="p-1"><CellInput value={s.valor} onChange={(v) => onChange({ ...s, valor: v })} placeholder="R$ 0,00" /></td>
+                      <td className="p-1">{lot ? <span className="px-2">{s.valor}</span> : <CellInput value={s.valor} onChange={(v) => onChange({ ...s, valor: v })} placeholder="R$ 0,00" />}</td>
                       <td className="p-1"><CellInput value={s.prazo} onChange={(v) => onChange({ ...s, prazo: v })} placeholder="10 dias" /></td>
                       <td className="p-1"><CellInput value={s.condicao} onChange={(v) => onChange({ ...s, condicao: v })} placeholder="30/60" /></td>
                       <td className="p-1"><CellInput value={s.observacao ?? ""} onChange={(v) => onChange({ ...s, observacao: v })} placeholder="Observações" /></td>
@@ -2634,7 +2690,7 @@ function EmailPreviewModal({
           <div className="rounded-lg border bg-muted/20 p-4 space-y-2 text-[13px] leading-relaxed">
             <p>Olá {card.approver_name ?? "responsável"},</p>
             <p>
-              A solicitação <strong>#{card.codigo_unico ?? "—"}</strong> ({KIND_LABEL[card.kind]}) feita por{" "}
+              A solicitação <strong>{lotInfo(card.data) ? card.title : `#${card.codigo_unico ?? "—"}`}</strong> ({KIND_LABEL[card.kind]}) feita por{" "}
               <strong>{card.requester_name ?? "—"}</strong> está aguardando sua aprovação.
             </p>
             <p><strong>Título:</strong> {card.title}</p>

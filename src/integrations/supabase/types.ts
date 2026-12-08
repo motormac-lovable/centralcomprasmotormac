@@ -475,6 +475,55 @@ export type Database = {
         }
         Relationships: []
       }
+      quotation_lots: {
+        Row: {
+          child_id: string
+          created_at: string
+          created_by: string
+          id: string
+          item_indices: number[]
+          numero: number
+          parent_id: string
+          total_items: number
+        }
+        ComputedFields: never
+        Insert: {
+          child_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          item_indices: number[]
+          numero: number
+          parent_id: string
+          total_items: number
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          item_indices?: number[]
+          numero?: number
+          parent_id?: string
+          total_items?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotation_lots_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: true
+            referencedRelation: "kanban_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotation_lots_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "kanban_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_audit_log: {
         Row: {
           action: string
@@ -715,6 +764,122 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_quotation_lot: {
+        Args: { _indices: number[]; _parent_id: string }
+        Returns: {
+          approver_id: string | null
+          approver_name: string | null
+          assigned_to: string | null
+          attachments: NonNullable<Json>
+          buyer_assigned_at: string | null
+          buyer_name: string | null
+          codigo_unico: string | null
+          created_at: string
+          data: NonNullable<Json>
+          empresa: string | null
+          id: string
+          kind: Database["public"]["Enums"]["card_kind"]
+          numero_pedido_linx: string | null
+          observations: NonNullable<Json>
+          order_number: string | null
+          ready_for_apollo_integration: boolean
+          requester_email: string | null
+          requester_id: string | null
+          requester_name: string | null
+          status: Database["public"]["Enums"]["card_status"]
+          status_changed_at: string
+          summary: string | null
+          suppliers: NonNullable<Json>
+          title: string
+          unidade: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "kanban_cards"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      decide_quotation_lot: {
+        Args: {
+          _action: string
+          _child_id: string
+          _justificativa?: string
+          _supplier_id?: string
+        }
+        Returns: {
+          approver_id: string | null
+          approver_name: string | null
+          assigned_to: string | null
+          attachments: NonNullable<Json>
+          buyer_assigned_at: string | null
+          buyer_name: string | null
+          codigo_unico: string | null
+          created_at: string
+          data: NonNullable<Json>
+          empresa: string | null
+          id: string
+          kind: Database["public"]["Enums"]["card_kind"]
+          numero_pedido_linx: string | null
+          observations: NonNullable<Json>
+          order_number: string | null
+          ready_for_apollo_integration: boolean
+          requester_email: string | null
+          requester_id: string | null
+          requester_name: string | null
+          status: Database["public"]["Enums"]["card_status"]
+          status_changed_at: string
+          summary: string | null
+          suppliers: NonNullable<Json>
+          title: string
+          unidade: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "kanban_cards"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      discard_quotation_lot: {
+        Args: { _child_id: string; _motivo: string }
+        Returns: {
+          approver_id: string | null
+          approver_name: string | null
+          assigned_to: string | null
+          attachments: NonNullable<Json>
+          buyer_assigned_at: string | null
+          buyer_name: string | null
+          codigo_unico: string | null
+          created_at: string
+          data: NonNullable<Json>
+          empresa: string | null
+          id: string
+          kind: Database["public"]["Enums"]["card_kind"]
+          numero_pedido_linx: string | null
+          observations: NonNullable<Json>
+          order_number: string | null
+          ready_for_apollo_integration: boolean
+          requester_email: string | null
+          requester_id: string | null
+          requester_name: string | null
+          status: Database["public"]["Enums"]["card_status"]
+          status_changed_at: string
+          summary: string | null
+          suppliers: NonNullable<Json>
+          title: string
+          unidade: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "kanban_cards"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       gerar_codigo_unico: { Args: Record<PropertyKey, never>; Returns: string }
       get_profile_pii: {
         Args: { _user_id: string }
@@ -753,6 +918,10 @@ export type Database = {
       mark_profile_deleted: {
         Args: { _actor: string; _actor_name: string; _target: string }
         Returns: undefined
+      }
+      quotation_parent_status: {
+        Args: { _parent_id: string }
+        Returns: Database["public"]["Enums"]["card_status"]
       }
       reject_kanban_card: {
         Args: { _card_id: string; _motivo: string }
@@ -799,6 +968,43 @@ export type Database = {
           _target: string
         }
         Returns: undefined
+      }
+      submit_quotation_lot: {
+        Args: { _child_id: string }
+        Returns: {
+          approver_id: string | null
+          approver_name: string | null
+          assigned_to: string | null
+          attachments: NonNullable<Json>
+          buyer_assigned_at: string | null
+          buyer_name: string | null
+          codigo_unico: string | null
+          created_at: string
+          data: NonNullable<Json>
+          empresa: string | null
+          id: string
+          kind: Database["public"]["Enums"]["card_kind"]
+          numero_pedido_linx: string | null
+          observations: NonNullable<Json>
+          order_number: string | null
+          ready_for_apollo_integration: boolean
+          requester_email: string | null
+          requester_id: string | null
+          requester_name: string | null
+          status: Database["public"]["Enums"]["card_status"]
+          status_changed_at: string
+          summary: string | null
+          suppliers: NonNullable<Json>
+          title: string
+          unidade: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "kanban_cards"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

@@ -15,6 +15,9 @@ import { contratoDiretoria, DIRETORIA_EMAIL, podeDecidirContrato } from "@/lib/c
 import { executarAcaoContrato } from "@/lib/contratos.functions";
 import { ContractDetails } from "@/components/ContractDetails";
 import { Button } from "@/components/ui/button";
+import { lotInfo, splitParent } from "@/lib/quotation-lots";
+import { LotSupplierPrices } from "@/components/LotSupplierPrices";
+import { aprovarLoteCotacao } from "@/lib/quotation-lots.functions";
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
 type Kind = Database["public"]["Enums"]["card_kind"];
@@ -82,6 +85,7 @@ function AprovacoesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const notifyRejected = useServerFn(notifyRequestRejected);
   const approveQuotation = useServerFn(aprovarCotacao);
+  const approveLot = useServerFn(aprovarLoteCotacao);
   const contractAction = useServerFn(executarAcaoContrato);
   const isDirector = user?.email?.toLowerCase() === DIRETORIA_EMAIL;
 
@@ -103,6 +107,7 @@ function AprovacoesPage() {
 
   const visibleCards = useMemo(() => {
     return cards.filter((c) => {
+      if (splitParent(c.data)) return false;
       if (contratoDiretoria(c)) return isDirector || isOwner || isAdmin || isAuditor;
       // Auditor: transparência total — vê todos os cards em aguardando aprovação.
       if (isAuditor) return true;
@@ -158,7 +163,9 @@ function AprovacoesPage() {
         await reload();
         return;
       }
-      const result = await approveQuotation({ data: { cardId: card.id, supplierId: selectedSupplierId, justificativa } });
+      const result = lotInfo(card.data)
+        ? await approveLot({ data: { childId: card.id, supplierId: selectedSupplierId, justificativa } })
+        : await approveQuotation({ data: { cardId: card.id, supplierId: selectedSupplierId, justificativa } });
       toast.success("Cotação aprovada — enviada para Pedidos Gerados.");
       if (result.aviso) toast.warning(result.aviso);
       if (result.pedido?.email_status === "falha") toast.warning("Pedido gerado, mas o envio ao fornecedor falhou. Você pode reenviar pelo Kanban.");
@@ -188,7 +195,9 @@ function AprovacoesPage() {
     }
     const rejectedId = rejecting.id;
     setBusyId(rejecting.id);
-    const { error } = await (supabase as any).rpc("reject_kanban_card", {
+    const { error } = lotInfo(rejecting.data) ? await supabase.rpc("decide_quotation_lot", {
+      _child_id: rejecting.id, _action: "rejeitar", _supplier_id: "", _justificativa: motivo,
+    }) : await (supabase as any).rpc("reject_kanban_card", {
       _card_id: rejecting.id,
       _motivo: motivo,
     });
@@ -322,11 +331,12 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">#{card.codigo_unico ?? "—"}</span>
+            <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">{lotInfo(card.data) ? card.title : `#${card.codigo_unico ?? "—"}`}</span>
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{KIND_LABEL[card.kind]}</span>
             {dept && <span className="text-[11px] bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded-full">{dept}</span>}
           </div>
           <h3 className="text-lg font-semibold mt-1">{card.title}</h3>
+          {lotInfo(data) && <p className="text-sm font-medium text-primary">Solicitação #{lotInfo(data)?.codigo_pai} — Lote {lotInfo(data)?.numero} ({lotInfo(data)?.indices.length} de {lotInfo(data)?.total_itens} itens)</p>}
           {card.summary && <p className="text-sm text-muted-foreground mt-0.5">{card.summary}</p>}
         </div>
         {!isContract && <div className="text-right shrink-0">
@@ -431,6 +441,8 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
           )}
         </div>
       )}
+
+      {lotInfo(data) && <div className="px-5 py-3"><LotSupplierPrices data={data} suppliers={suppliers} attachments={attachments} readOnly onChange={async()=>{}}/></div>}
 
       {Array.isArray(data.itens) && (data.itens as unknown[]).length > 0 && (
         <div className="px-5 pb-4">

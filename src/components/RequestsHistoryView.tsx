@@ -13,6 +13,7 @@ import { RequestDetailsModal, type DetailCard } from "@/components/RequestDetail
 import { podeRegistrarRecebimento } from "@/lib/recebimento";
 import { RecebimentoButtons, recebimentoCellStyle } from "@/components/RecebimentoCell";
 import { rotuloPedido } from "@/lib/purchase-order-number";
+import { orderLotHistory, splitParent, lotInfo } from "@/lib/quotation-lots";
 
 function MessageButton({ cardId }: { cardId: string }) {
   return (
@@ -224,7 +225,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
     }
 
     const { data } = await q;
-    setItems((data ?? []) as Card[]);
+    setItems(orderLotHistory((data ?? []) as Card[]));
     setLoading(false);
   };
 
@@ -373,7 +374,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                     return (
                       <FragmentRow key={it.id}>
                       <tr className="border-t align-top">
-                        <td className="px-2 py-3 font-mono text-xs">{it.codigo_unico ?? "—"}</td>
+                        <td className="px-2 py-3 font-mono text-xs">{lotInfo(it.data) ? it.title : it.codigo_unico ?? "—"}</td>
                         <td className="px-2 py-3">
                           <span className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
                             {KIND_LABEL[it.kind]}
@@ -433,8 +434,8 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                             <span className="text-muted-foreground text-xs">—</span>
                           )}
                         </td>
-                        <td className="px-2 py-3 text-center border-l" style={recebimentoCellStyle(it)}>
-                          <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />
+                        <td className="px-2 py-3 text-center border-l" style={splitParent(it.data) ? {} : recebimentoCellStyle(it)}>
+                          {splitParent(it.data) ? <span className="text-xs text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
                         </td>
                         <td className="px-2 py-3 min-w-[185px] whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -519,9 +520,9 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                       </div>
                     )}
                   </div>
-                  <div className="mt-3 flex items-center justify-between rounded-md px-2 py-1 text-xs" style={recebimentoCellStyle(it)}>
+                  <div className="mt-3 flex items-center justify-between rounded-md px-2 py-1 text-xs" style={splitParent(it.data) ? {} : recebimentoCellStyle(it)}>
                     <span className="text-muted-foreground">Recebimento</span>
-                    <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />
+                    {splitParent(it.data) ? <span className="text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <ViewButton onClick={() => setDetail(it as DetailCard)} />

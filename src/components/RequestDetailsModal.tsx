@@ -8,6 +8,11 @@ import { KIND_LABEL, STATUS_COLUMNS, type Status } from "@/lib/cards";
 import type { Database } from "@/integrations/supabase/types";
 import { centroCustoLabel } from "@/lib/centros-de-custo";
 import { rotuloPedido } from "@/lib/purchase-order-number";
+import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
+import { splitParent, lotInfo } from "@/lib/quotation-lots";
+import { Button } from "@/components/ui/button";
+import { generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
+import { pedidoCompraInfo } from "@/lib/purchase-order-number";
 
 type Kind = Database["public"]["Enums"]["card_kind"];
 
@@ -96,7 +101,9 @@ function extractFiles(data: unknown): FileRow[] {
   return Array.isArray(files) ? (files as FileRow[]) : [];
 }
 
-export function RequestDetailsModal({ card, onClose }: { card: DetailCard; onClose: () => void }) {
+export function RequestDetailsModal({ card: initialCard, onClose }: { card: DetailCard; onClose: () => void }) {
+  const [card, setCard] = useState(initialCard);
+  useEffect(() => setCard(initialCard), [initialCard]);
   const [busy, setBusy] = useState<string | null>(null);
   const [quotationPreviewUrls, setQuotationPreviewUrls] = useState<Record<string, string>>({});
   const meta = STATUS_META[card.status];
@@ -229,6 +236,13 @@ export function RequestDetailsModal({ card, onClose }: { card: DetailCard; onClo
         </div>
 
         <div className="p-5 space-y-6">
+          <QuotationLotsSummary card={card} onOpen={setCard}/>
+          {lotInfo(card.data) && pedidoCompraInfo(card.data)?.numero && <Button variant="outline" onClick={async()=>{
+            const {data:full,error}=await supabase.from('kanban_cards').select('*').eq('id',card.id).single();
+            const pc=pedidoCompraInfo(full?.data);
+            if(error||!full||!pc?.numero){toast.error('Não foi possível consultar o Pedido de Compra.');return;}
+            generatePurchaseOrderPDF(full,pc.numero,pc.gerado_em?new Date(pc.gerado_em):new Date(full.status_changed_at)).save(nomeArquivoPedido(pc.numero));
+          }}><Download className="size-4"/> Baixar Pedido de Compra (PDF)</Button>}
           {/* 1. Descrição da Compra */}
           <section>
             <h3 className="text-sm font-semibold mb-3">Descrição da Compra</h3>
@@ -474,7 +488,7 @@ export function RequestDetailsModal({ card, onClose }: { card: DetailCard; onClo
           </section>
 
           {/* 6. Documentos de Faturamento (NF, Boleto, XML) */}
-          <InvoiceDocumentsSection card={{ id: card.id, data: card.data }} editable={false} />
+          {!splitParent(card.data) && <InvoiceDocumentsSection card={{ id: card.id, data: card.data }} editable={false} />}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t p-4">

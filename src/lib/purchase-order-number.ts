@@ -1,4 +1,5 @@
 import { resolverFilialFiscal } from "@/lib/filiais-fiscais";
+import { splitParent } from "@/lib/quotation-lots";
 
 /** Formato: "PC[CNPJ_FINAIS_2][MM][AA][CODIGO_4]" (contínuo, sem espaços). */
 export const PURCHASE_ORDER_PATTERN = /^PC\d{10}$/;
@@ -59,8 +60,8 @@ export function numeroPedidoExibicao(card: { data?: unknown; numero_pedido_linx?
   return pedidoCompraInfo(card.data)?.numero ?? card.numero_pedido_linx ?? card.order_number ?? null;
 }
 
-export function aplicaPedidoCompra(card: { kind: string; status: string }): boolean {
-  return card.status === "pedidos_gerados" && card.kind !== "contratos";
+export function aplicaPedidoCompra(card: { kind: string; status: string; data?: unknown }): boolean {
+  return card.status === "pedidos_gerados" && card.kind !== "contratos" && !splitParent(card.data);
 }
 
 /** Rótulo pronto para exibição: "PC..." no novo formato, "#123456" para números legados. */

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generatePurchaseOrderNumber, pedidoCompraInfo, type PedidoCompraInfo } from "@/lib/purchase-order-number";
 import { emailValido, fornecedorVencedor, generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
 import { translateError } from "@/lib/error-messages";
+import { splitParent, lotInfo } from "@/lib/quotation-lots";
 
 const SENDER = "centraldecomprasmotormac@gmail.com";
 /** Pedidos que entraram em "Pedidos Gerados" antes desta data recebem número, mas não e-mail automático. */
@@ -61,9 +62,14 @@ Grupo Motormac`;
 }
 
 /** Proposta vencedora: anexo de cotação cujo nome cita o fornecedor; com um único anexo, ele mesmo. */
-function propostaVencedora(attachments: unknown, fornecedor: string) {
+function propostaVencedora(attachments: unknown, fornecedor: string, card?: CardRow) {
   const list = (Array.isArray(attachments) ? attachments : []) as { name?: string; path?: string }[];
   const valid = list.filter((a) => a.path);
+  if (card && lotInfo(card.data)) {
+    const suppliers = (Array.isArray(card.suppliers) ? card.suppliers : []) as Record<string, unknown>[];
+    const chosen = suppliers.find(s => s['chosen'] === true);
+    return valid.find(a => a.path === chosen?.['proposta_path']) ?? null;
+  }
   const tokens = fornecedor.split(/\s+/).map(norm).filter((t) => t.length >= 4);
   const hit = valid.find((a) => tokens.some((t) => norm(a.name ?? "").includes(t)));
   return hit ?? (valid.length === 1 ? valid[0] : null);
@@ -85,7 +91,7 @@ export async function modeloEmailPedido(admin: Admin, cardId: string) {
   const numero = pedidoCompraInfo(card.data)?.numero;
   if (!numero) throw new Error("Número do Pedido de Compra ainda não gerado.");
   const v = fornecedorVencedor(card.suppliers);
-  const prop = propostaVencedora(card.attachments, v?.nome ?? "");
+  const prop = propostaVencedora(card.attachments, v?.nome ?? "", card);
   return {
     numero,
     to: v && emailValido(v.email) ? [v.email] : [],
@@ -107,7 +113,7 @@ async function enviarEmail(admin: Admin, card: CardRow, numero: string, to: stri
 
   const pdf = Buffer.from(generatePurchaseOrderPDF({ ...card, comprador_email: cc || await emailComprador(admin, card.buyer_name) }, numero).output("arraybuffer"));
   const files: { name: string; mime: string; buf: Buffer }[] = [{ name: nomeArquivoPedido(numero), mime: "application/pdf", buf: pdf }];
-  const prop = propostaVencedora(card.attachments, nome);
+  const prop = propostaVencedora(card.attachments, nome, card);
   if (prop?.path) {
     const { data: f } = await admin.storage.from("orcamentos").download(prop.path);
     if (f) files.push({ name: (prop.name ?? "proposta.pdf").replace(/"/g, ""), mime: f.type || "application/pdf", buf: Buffer.from(await f.arrayBuffer()) });
@@ -149,7 +155,7 @@ export type EmissaoResultado = { numero: string | null; email_status: PedidoComp
  */
 export async function emitirPedidoCompra(admin: Admin, cardId: string, opts: { reenviar?: boolean; override?: EmailOverride } = {}): Promise<EmissaoResultado> {
   const card = await loadCard(admin, cardId);
-  if (!card || card.status !== "pedidos_gerados" || card.kind === "contratos") return { numero: null, email_status: null };
+  if (!card || card.status !== "pedidos_gerados" || card.kind === "contratos" || splitParent(card.data)) return { numero: null, email_status: null };
   let info = pedidoCompraInfo(card.data);
 
   if (!info?.numero) {
@@ -170,10 +176,12 @@ export async function emitirPedidoCompra(admin: Admin, cardId: string, opts: { r
     info = reread;
   }
 
-  const numero = info.numero!;
+  const numero = info?.numero;
+  if (!numero) throw new Error("Número do Pedido de Compra não encontrado após a emissão.");
   if (info.email_status && !opts.reenviar) return { numero, email_status: info.email_status, email: info.email_destino };
 
-  const fresh = (await loadCard(admin, cardId))!;
+  const fresh = await loadCard(admin, cardId);
+  if (!fresh) throw new Error("Solicitação não encontrada após a emissão do pedido.");
   const vReal = fornecedorVencedor(fresh.suppliers);
   const v = opts.override?.to.length ? { nome: vReal?.nome ?? "", email: opts.override.to.join(", ") } : vReal;
   if (!v || (!opts.override?.to.length && !emailValido(v.email))) {

@@ -85,6 +85,34 @@
       "when": 1796740552943,
       "tag": "0011_list_platform_buyers",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796743303794,
+      "tag": "0012_partial_quotation_lots",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796743366087,
+      "tag": "0013_quotation_lot_initial_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796743589406,
+      "tag": "0014_quotation_lot_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796744117671,
+      "tag": "0015_quotation_lot_independent_documents",
+      "breakpoints": true
     }
   ]
 }
