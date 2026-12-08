@@ -442,7 +442,7 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
         </div>
       )}
 
-      {lotInfo(data) && <div className="px-5 py-3"><LotSupplierPrices data={data} suppliers={suppliers} attachments={attachments} readOnly onChange={async()=>{}}/></div>}
+      {(lotInfo(data) || suppliers.some(s=>Array.isArray((s as {itens_lote?:unknown}).itens_lote))) && <div className="px-5 py-3"><LotSupplierPrices data={data} suppliers={suppliers} attachments={attachments} readOnly onChange={async()=>{}}/></div>}
 
       {Array.isArray(data.itens) && (data.itens as unknown[]).length > 0 && (
         <div className="px-5 pb-4">

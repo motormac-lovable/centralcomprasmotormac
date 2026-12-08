@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { resolverFilialFiscal } from "@/lib/filiais-fiscais";
 import { MOTORMAC_LOGO_PNG_BASE64, MOTORMAC_LOGO_SIZE } from "@/lib/purchase-order-logo";
-import { lotInfo, type LotPrice } from "@/lib/quotation-lots";
+import { type LotPrice } from "@/lib/quotation-lots";
 
 export type PurchaseOrderCard = {
   title: string;
@@ -168,7 +168,7 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
   }
 
   const itens = Array.isArray(data.itens) ? (data.itens as Record<string, unknown>[]) : [];
-  const lotSupplier = lotInfo(data) && Array.isArray(card.suppliers) ? (card.suppliers as Record<string, unknown>[]).find(s => s['chosen'] === true) : null;
+  const lotSupplier = Array.isArray(card.suppliers) ? (card.suppliers as Record<string, unknown>[]).find(s => s['chosen'] === true) : null;
   const lotPrices = Array.isArray(lotSupplier?.['itens_lote']) ? lotSupplier['itens_lote'] as LotPrice[] : [];
   const descFrete = isFrete ? `Serviço de frete: ${textoPdf(data.cidadeOrigem) || "origem"} -> ${textoPdf(data.cidadeDestino) || "destino"}` : "";
   const linhas = itens.length
@@ -182,8 +182,8 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
           cod ? `${nome} (cód. ${cod})` : nome,
           qtd ? qtd.toLocaleString("pt-BR") : textoPdf(it.quantidade) || "—",
           textoPdf(it.unidadeMedida ?? it.unidade_medida) || "UN",
-          lotPrices[i] ? brl(lotPrices[i]?.valor_unitario ?? 0) : unico ? brl(total / qtd) : "—",
-          lotPrices[i] ? brl(lotPrices[i]?.valor_total ?? 0) : unico ? brl(total) : "—",
+          (lotPrices[i]?.valor_unitario ?? 0) > 0 ? brl(lotPrices[i]?.valor_unitario ?? 0) : unico ? brl(total / qtd) : "—",
+          (lotPrices[i]?.valor_unitario ?? 0) > 0 ? brl(lotPrices[i]?.valor_total ?? 0) : unico ? brl(total) : "—",
         ];
       })
     : [["1", descFrete || textoPdf(card.title), "1", isFrete ? "SERV" : "UN", total ? brl(total) : "—", total ? brl(total) : "—"]];

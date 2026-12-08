@@ -2158,6 +2158,7 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
           )}
 
           {lot && <LotSupplierPrices data={rawData} suppliers={suppliers} attachments={attachments} readOnly={readOnly} onChange={upsertSupplier}/>}
+          {!lot && !isSplitParent && card.status !== "solicitacoes_abertas" && suppliers.length > 0 && lotItems(rawData).length > 1 && <LotSupplierPrices optional data={rawData} suppliers={suppliers} attachments={attachments} readOnly={readOnly} onChange={upsertSupplier}/>}
           {lot && !readOnly && <div className="flex flex-wrap gap-2"><Button disabled={lotBusy} onClick={async()=>{
             setLotBusy(true);
             try { await sendLot({data:{childId:card.id}}); toast.success("Lote enviado para aprovação."); onClose(); void notifyLotApprovers({data:{cardId:card.id, departamento:typeof rawData.departamento === 'string' ? rawData.departamento : ''}}).catch(e=>console.error(translateError(e,"Falha ao notificar aprovadores do lote."))); }

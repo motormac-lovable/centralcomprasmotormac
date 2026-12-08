@@ -10,16 +10,18 @@ export function LotSupplierPrices({
   attachments,
   readOnly,
   onChange,
+  optional = false,
 }: {
   data: unknown;
   suppliers: Supplier[];
   attachments: Attachment[];
   readOnly: boolean;
   onChange: (s: Supplier) => Promise<void>;
+  optional?: boolean;
 }) {
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold">Valores dos itens por fornecedor</h3>
+      <h3 className="text-sm font-semibold">Valores dos itens por fornecedor{optional && <span className="ml-2 text-xs font-normal text-muted-foreground">(opcional — se preenchidos, aparecem no Pedido de Compra)</span>}</h3>
       {suppliers.map((s) => (
         <SupplierPrices
           key={s.id}
@@ -28,6 +30,7 @@ export function LotSupplierPrices({
           attachments={attachments}
           readOnly={readOnly}
           onChange={onChange}
+          optional={optional}
         />
       ))}
     </section>
@@ -39,12 +42,14 @@ function SupplierPrices({
   attachments,
   readOnly,
   onChange,
+  optional,
 }: {
   data: unknown;
   supplier: LotSupplier;
   attachments: Attachment[];
   readOnly: boolean;
   onChange: (s: Supplier) => Promise<void>;
+  optional: boolean;
 }) {
   const items = lotItems(data);
   const [values, setValues] = useState<number[]>(() =>
@@ -125,7 +130,7 @@ function SupplierPrices({
         </table>
       </div>
       <div className="flex gap-2 flex-wrap">
-        <select
+        {!optional && <select
           aria-label={`Proposta de ${supplier.fornecedor}`}
           value={proposal}
           disabled={readOnly}
@@ -141,14 +146,23 @@ function SupplierPrices({
               {a.name}
             </option>
           ))}
-        </select>
+        </select>}
         {!readOnly && (
           <Button
             size="sm"
-            disabled={busy || prices.some((p) => p.valor_unitario <= 0) || !proposal}
+            disabled={busy || (optional ? !dirty.current : prices.some((p) => p.valor_unitario <= 0) || !proposal)}
             onClick={async () => {
               setBusy(true);
               try {
+                if (optional) {
+                  const complete = prices.every((p) => p.valor_unitario > 0);
+                  const filled = prices.some((p) => p.valor_unitario > 0);
+                  const next = { ...supplier, valor: complete ? total.toFixed(2) : supplier.valor } as LotSupplier;
+                  if (filled) next.itens_lote = prices; else delete next.itens_lote;
+                  await onChange(next);
+                  dirty.current = false;
+                  return;
+                }
                 await onChange({
                   ...supplier,
                   valor: total.toFixed(2),
