@@ -731,6 +731,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_platform_buyers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+        }[]
+      }
       list_profiles_with_pii: {
         Args: Record<PropertyKey, never>
         Returns: {

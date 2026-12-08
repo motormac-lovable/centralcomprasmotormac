@@ -30,6 +30,11 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
   const [destino, setDestino] = useState("");
   const [motivo, setMotivo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [plataforma, setPlataforma] = useState<string[]>([]);
+  useEffect(() => {
+    supabase.rpc("list_platform_buyers").then(({ data }) =>
+      setPlataforma((data ?? []).map((r) => r.full_name).filter(Boolean) as string[]));
+  }, []);
 
   const reload = async () => {
     setOverrides(await loadMaterialBuyerOverrides().catch(() => ({})));
@@ -45,10 +50,14 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
     return m;
   }, [sugs]);
 
-  const compradoras = useMemo(
-    () => Array.from(new Set([...MATERIAL_BUYERS, ...Object.values(overrides)])).sort(),
-    [overrides],
-  );
+  const compradoras = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const n of [...MATERIAL_BUYERS, ...Object.values(overrides), ...plataforma]) {
+      const t = n.trim(); const k = norm(t);
+      if (t && !m.has(k)) m.set(k, t);
+    }
+    return Array.from(m.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [overrides, plataforma]);
   const atual = (c: string) => overrides[c] ?? MATERIAL_BUYER[c] ?? "";
 
   const filtrados = useMemo(() => {

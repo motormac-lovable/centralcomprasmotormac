@@ -78,6 +78,13 @@
       "when": 1796740047090,
       "tag": "0010_material_buyers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796740552943,
+      "tag": "0011_list_platform_buyers",
+      "breakpoints": true
     }
   ]
 }
