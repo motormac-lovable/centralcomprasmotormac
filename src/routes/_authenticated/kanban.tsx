@@ -15,6 +15,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { createBrowserId } from "@/lib/browser-compat";
+import { KANBAN_DEFAULT_DATE_FROM } from "@/lib/kanban-period";
 import { useAuth } from "@/lib/auth-context";
 import {
   KIND_LABEL, STATUS_COLUMNS, openSlaTag, approvalSlaTag, daysSince,
@@ -88,7 +89,7 @@ function KanbanPage() {
     STATUS_COLUMNS.reduce((acc, c) => ({ ...acc, [c.id]: "" }), {} as Record<Status, string>),
   );
   const [globalQuery, setGlobalQuery] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
+  const [dateFrom, setDateFrom] = useState(KANBAN_DEFAULT_DATE_FROM);
   const [dateTo, setDateTo] = useState("");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 

@@ -28,3 +28,4 @@
 - Contract-only directorial actions use contract_director_action through contratos.functions.ts, with row locks and verified caller authority; keep subtype rules in contratos.ts and reuse existing attachment controls to preserve all other categories and download rules.
 - Run unit tests with vitest.config.ts without the Start RPC transform so mocked server handlers are exercised directly instead of generated transport stubs.
 - All outgoing e-mail goes through sendRawEmail in src/lib/mail-transport.server.ts, which picks Gmail (connector) or manual SMTP from public.email_settings (edited in Admin, server-only table); keeps one switch for every notification path.
+- Keep the Kanban visual period default in browser-safe kanban-period.ts, separate from the production data cutoff, so changing the initial filter never changes stored data or access rules.
