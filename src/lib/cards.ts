@@ -1,3 +1,4 @@
+import { formulariosInativosAqui, MSG_FORMULARIO_INATIVO } from "./request-host";
 import { temRateio } from "./rateio";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -73,6 +74,7 @@ export async function createCard(input: {
   status?: Status;
   data: Record<string, unknown>;
 }) {
+  if (formulariosInativosAqui()) throw new Error(MSG_FORMULARIO_INATIVO);
   // Apenas abertura de solicitações; transições e aprovação permanecem independentes.
   if (!temRateio(input.data, input.kind) && !isCentroCustoValido(input.data.centro_custo_codigo, input.data.centro_custo_descricao)) {
     throw new Error("Selecione um Centro de Custo válido");

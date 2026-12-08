@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Package, FileSignature, Truck, ArrowRight, ClipboardList, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { useFormulariosInativos, LINK_INTERNO, MSG_FORMULARIO_INATIVO } from "@/lib/request-host";
 import { IndicadoresEconomicos } from "@/components/IndicadoresEconomicos";
 
 export const Route = createFileRoute("/")({
@@ -60,6 +61,7 @@ function Hub() {
   // A notificação "Bem Vindo, [Perfil]!" é disparada uma única vez no
   // evento SIGNED_IN pelo AuthProvider — nunca em trocas de tela.
 
+  const bloqueado = useFormulariosInativos();
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center min-h-screen justify-center" style={{ zoom: "90%" }}>
       <div className="text-center max-w-2xl mx-auto mb-8 flex flex-col items-center">
@@ -74,18 +76,24 @@ function Hub() {
         </p>
       </div>
 
+      {bloqueado && (
+        <div className="mb-6 w-full max-w-3xl rounded-xl border bg-muted/50 px-4 py-3 text-center text-sm">
+          A abertura de solicitações neste endereço foi desativada. Utilize o link interno{" "}
+          <a href={LINK_INTERNO} className="font-medium text-primary underline">{LINK_INTERNO}</a>
+        </div>
+      )}
       <div className="w-full grid gap-5 md:grid-cols-2 lg:grid-cols-4 justify-center">
         {cards.map((c) => {
           const Icon = c.icon;
 
-          if (c.inativo) {
+          if (c.inativo || bloqueado) {
             return (
               <div
                 key={c.to}
                 role="button"
                 aria-disabled="true"
                 title="Formulário inativo"
-                onClick={() => toast.error("Formulário inativo")}
+                onClick={() => toast.error(bloqueado ? MSG_FORMULARIO_INATIVO : "Formulário inativo")}
                 className="group relative overflow-hidden rounded-2xl border border-muted bg-muted/40 p-6 shadow-none cursor-not-allowed select-none opacity-70"
               >
                 <div className="absolute inset-x-0 top-0 h-1 bg-muted-foreground/25" />

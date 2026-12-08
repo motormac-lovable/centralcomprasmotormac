@@ -1,3 +1,4 @@
+import { useFormulariosInativos, LINK_INTERNO } from "@/lib/request-host";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
@@ -13,6 +14,22 @@ export function FormShell({
   accent: string;
   children: ReactNode;
 }) {
+  const inativo = useFormulariosInativos();
+  if (inativo) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <h1 className="text-2xl font-semibold">Formulário inativo neste endereço</h1>
+        <p className="mt-3 text-muted-foreground">
+          Para abrir solicitações, acesse o link interno{" "}
+          <a href={LINK_INTERNO} className="font-medium text-primary underline">{LINK_INTERNO}</a>
+        </p>
+        <Link to="/" className="mt-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" />
+          Voltar ao Hub
+        </Link>
+      </div>
+    );
+  }
   return (
     <div className="w-full max-w-none md:mx-auto md:max-w-7xl px-3 sm:px-4 md:px-6 lg:px-8 py-4 md:py-8 overflow-x-hidden md:[zoom:85%]">
       <Link
