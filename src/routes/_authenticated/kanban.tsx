@@ -40,6 +40,7 @@ import { aplicaPedidoCompra, numeroPedidoExibicao, pedidoCompraInfo } from "@/li
 import { emailValido, fornecedorVencedor, generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
 import { contratoAguardandoApollo, contratoDiretoria } from "@/lib/contratos";
 import { ContractOperations } from "@/components/ContractOperations";
+import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { ContractDataSections } from "@/components/ContractDetails";
 
 
@@ -66,6 +67,8 @@ function KanbanPage() {
   const notifyApprovers = useServerFn(notifyApproversPending);
   const notifyRejected = useServerFn(notifyRequestRejected);
   const [cards, setCards] = useState<Card[]>([]);
+  const [, setOverridesTick] = useState(0);
+  useEffect(() => { loadMaterialBuyerOverrides().then(() => setOverridesTick((t) => t + 1)).catch(() => undefined); }, []);
   const gerarPC = useServerFn(gerarPedidoCompra);
   const pcTentados = useRef(new Set<string>());
   // Emissão do Pedido de Compra: idempotente no servidor; não altera status nem aprovações.

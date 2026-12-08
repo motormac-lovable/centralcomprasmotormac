@@ -324,6 +324,74 @@ export type Database = {
         }
         Relationships: []
       }
+      material_buyer_overrides: {
+        Row: {
+          buyer_name: string
+          codigo: string
+          updated_at: string
+          updated_by: string | null
+          updated_by_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_name: string
+          codigo: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Update: {
+          buyer_name?: string
+          codigo?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Relationships: []
+      }
+      material_buyer_suggestions: {
+        Row: {
+          codigos: string[]
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decided_by_name: string | null
+          id: string
+          motivo: string | null
+          status: string
+          suggested_by: string
+          suggested_by_name: string | null
+          to_buyer: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigos: string[]
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decided_by_name?: string | null
+          id?: string
+          motivo?: string | null
+          status?: string
+          suggested_by?: string
+          suggested_by_name?: string | null
+          to_buyer: string
+        }
+        Update: {
+          codigos?: string[]
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decided_by_name?: string | null
+          id?: string
+          motivo?: string | null
+          status?: string
+          suggested_by?: string
+          suggested_by_name?: string | null
+          to_buyer?: string
+        }
+        Relationships: []
+      }
       origins: {
         Row: {
           code: number

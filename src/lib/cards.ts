@@ -5,6 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { getDataProvider } from "@/services/data/provider";
 import type { SolicitacaoCreateDTO } from "@/services/data/types";
 import { getCompradoraByCodigo, MATERIAL_BUYERS } from "@/lib/apollo-buyers";
+import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { isCentroCustoValido } from "@/lib/centros-de-custo";
 
 
@@ -84,6 +85,7 @@ export async function createCard(input: {
   let buyer_source: "materiais_apollo" | "rodizio_contratos" | null = null;
 
   if (input.kind === "materiais") {
+    await loadMaterialBuyerOverrides().catch(() => undefined);
     const itens = Array.isArray((input.data as { itens?: unknown }).itens)
       ? ((input.data as { itens: Array<{ codigo?: string }> }).itens)
       : [];

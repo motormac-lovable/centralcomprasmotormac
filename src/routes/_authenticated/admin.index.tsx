@@ -14,6 +14,7 @@ import { DEPARTAMENTOS_APOLLO } from "@/lib/apollo-data";
 import type { Database } from "@/integrations/supabase/types";
 import { translateError } from "@/lib/error-messages";
 import { EmailSettingsBlock } from "@/components/admin/EmailSettingsBlock";
+import { MaterialBuyersPanel } from "@/components/admin/MaterialBuyersPanel";
 
 type App = Database["public"]["Tables"]["buyer_applications"]["Row"];
 type RoleRow = { user_id: string; role: Database["public"]["Enums"]["app_role"] };
@@ -70,6 +71,7 @@ function AdminPage() {
           <RelatoriosLink />
         </div>
         <RegisteredUsers restrictedTo="solicitante" mode="buyer" />
+        <MaterialBuyersPanel canManage={false} />
       </div>
     );
   }
@@ -294,6 +296,8 @@ function AdminPage() {
       <RegisteredUsers refreshTick={usersRefreshTick} onChanged={() => setAdminsRefreshTick((t) => t + 1)} />
 
       {isOwner && <OwnerAdminManager refreshTick={adminsRefreshTick} onChanged={() => setUsersRefreshTick((t) => t + 1)} />}
+
+      <MaterialBuyersPanel canManage />
     </div>
   );
 }

@@ -11,9 +11,14 @@ export const MATERIAL_BUYER: Record<string, string> = (() => {
   return map;
 })();
 
+// Reclassificações feitas na guia Admin (tabela material_buyer_overrides) prevalecem sobre a planilha.
+let OVERRIDES: Record<string, string> = {};
+export function setMaterialBuyerOverrides(map: Record<string, string>) { OVERRIDES = map; }
+
 export function getCompradoraByCodigo(codigo: string | undefined | null): string | null {
   if (!codigo) return null;
-  return MATERIAL_BUYER[String(codigo).trim()] ?? null;
+  const c = String(codigo).trim();
+  return OVERRIDES[c] ?? MATERIAL_BUYER[c] ?? null;
 }
 
 /** Lista ordenada de compradoras de materiais para revezamento cíclico (round-robin) em contratos. */
