@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { translateError } from "@/lib/error-messages";
 
-const APP_URL = "https://centralcomprasmotormac.lovable.app";
+const APP_URL = "http://compras.motormac.local/";
 const LOGO_URL =
   "https://centralcomprasmotormac.lovable.app/__l5e/assets-v1/6af60dab-ff7d-4ed5-82ca-db58892a7fcb/logo-motormac.png";
 const SENDER = "centraldecomprasmotormac@gmail.com";
@@ -37,7 +37,7 @@ function buildHtml() {
             Acesse a Central de Compras clicando no link abaixo:
           </td></tr>
           <tr><td align="center" style="padding-bottom:8px;">
-            <a href="${APP_URL}" target="_blank" style="color:#0f6b3f;text-decoration:underline;font-size:15px;font-weight:600;">https://centralcomprasmotormac.lovable.app</a>
+            <a href="${APP_URL}" target="_blank" style="color:#0f6b3f;text-decoration:underline;font-size:15px;font-weight:600;">http://compras.motormac.local/</a>
           </td></tr>
           <tr><td align="center" style="font-size:11px;color:#9aa0a6;padding-top:32px;">
             Mensagem automática — favor não responder.
@@ -82,7 +82,7 @@ function buildRejectedHtml(params: {
             Em caso de dúvidas interaja com o comprador.
           </td></tr>
           <tr><td align="center" style="padding-bottom:8px;">
-            <a href="${APP_URL}" target="_blank" style="color:#0f6b3f;text-decoration:underline;font-size:15px;font-weight:600;">https://centralcomprasmotormac.lovable.app</a>
+            <a href="${APP_URL}" target="_blank" style="color:#0f6b3f;text-decoration:underline;font-size:15px;font-weight:600;">http://compras.motormac.local/</a>
           </td></tr>
           <tr><td align="center" style="font-size:11px;color:#9aa0a6;padding-top:32px;">
             Mensagem automática — favor não responder.

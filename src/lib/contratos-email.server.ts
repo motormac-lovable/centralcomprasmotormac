@@ -36,7 +36,7 @@ export async function notificarContrato(admin: SupabaseClient<Database>, card: C
     const subject = `Contrato #${card.codigo_unico ?? card.id} ${status}`;
     const body = [subject, "", ...dadosContrato({ ...d, nome: card.requester_name ?? d.nome, email: card.requester_email ?? d.email, empresa: card.empresa ?? d.empresa, unidade: card.unidade ?? d.unidade }).map(([k, v]) => `${k}: ${v}`),
       ...(action === "rejeitar" ? ["", `Justificativa: ${String(d.contrato_rejeicao_motivo ?? "")}`] : []),
-      "", "Central de Compras Motormac", "https://centralcomprasmotormac.lovable.app/aprovacoes"].join("\r\n");
+      "", "Central de Compras Motormac", "http://compras.motormac.local/aprovacoes"].join("\r\n");
     await Promise.all(Array.from(new Set(valid)).map(async (to) => {
       const message = [`From: Central de Compras Motormac <centraldecomprasmotormac@gmail.com>`, `To: ${to}`, `Subject: =?UTF-8?B?${b64(subject)}?=`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(body)].join("\r\n");
       const response = await sendRawEmail(b64(message).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
