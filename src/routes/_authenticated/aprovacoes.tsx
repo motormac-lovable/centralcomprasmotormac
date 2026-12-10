@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, XCircle, ShieldAlert, Filter, Crown, Package, FileText, Truck, ClipboardList, Paperclip, Download, Eye, AlertTriangle } from "lucide-react";
+import { CheckCircle2, XCircle, ShieldAlert, Filter, Crown, Package, FileText, Truck, ClipboardList, Paperclip, Download, Eye, AlertTriangle, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -83,6 +83,7 @@ function AprovacoesPage() {
   const [loading, setLoading] = useState(true);
   const [rejecting, setRejecting] = useState<Card | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
   const notifyRejected = useServerFn(notifyRequestRejected);
   const approveQuotation = useServerFn(aprovarCotacao);
   const approveLot = useServerFn(aprovarLoteCotacao);
@@ -120,11 +121,8 @@ function AprovacoesPage() {
       if (isOwner) return true;
       // Administradores só veem cards que caíram no fallback global.
       if (isAdmin && isFallback) return true;
-      if (isApprover) {
-        if (!dept || !approverDepartments.includes(dept)) return false;
-        if (valor === 0) return true;
-        return valor <= approverCeiling;
-      }
+      // Aprovador vê todas as pendências dos seus departamentos; acima da alçada fica em modo leitura.
+      if (isApprover) return !!dept && approverDepartments.includes(dept);
       return false;
     });
   }, [cards, isApprover, isOwner, isAdmin, isAuditor, isDirector, approverDepartments, approverCeiling]);
@@ -142,6 +140,20 @@ function AprovacoesPage() {
     }
     return false;
   };
+
+  const acimaDaAlcada = (c: Card): boolean => {
+    if (isOwner || contratoDiretoria(c)) return false;
+    const valor = valorReferenciaAlcada(c);
+    if (isAdmin) return valor > TETO_ADMIN_NATIVO;
+    return isApprover && valor > 0 && valor > approverCeiling;
+  };
+
+  const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const termos = normalizar(busca).split(/\s+/).filter(Boolean);
+  const filteredCards = termos.length === 0 ? visibleCards : visibleCards.filter((c) => {
+    const alvo = normalizar(JSON.stringify(c));
+    return termos.every((t) => alvo.includes(t));
+  });
 
   if (!isApprover && !isOwner && !isAdmin && !isAuditor && !isDirector) {
     return (
@@ -267,6 +279,26 @@ function AprovacoesPage() {
         </div>
       )}
 
+      {!loading && visibleCards.length > 0 && (
+        <div className="mb-4 flex flex-col gap-1">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por material, código, nº da solicitação, fornecedor, solicitante, departamento…"
+              className="w-full rounded-lg border bg-background py-2.5 pl-9 pr-9 text-sm"
+            />
+            {busca && (
+              <button type="button" onClick={() => setBusca("")} aria-label="Limpar busca" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <span className="text-xs text-muted-foreground">Exibindo {filteredCards.length} de {visibleCards.length} cotações pendentes</span>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted-foreground">Carregando cotações…</p>
       ) : visibleCards.length === 0 ? (
@@ -275,13 +307,14 @@ function AprovacoesPage() {
         </div>
       ) : (
         <div className="grid gap-4">
-          {visibleCards.map((card) => (
+          {filteredCards.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma cotação encontrada para a busca.</p>}
+          {filteredCards.map((card) => (
             <ApprovalCard
               key={card.id}
               card={card}
               busy={busyId === card.id}
               readOnly={contratoDiretoria(card) ? !canActOn(card) : isAuditor || !canActOn(card)}
-              readOnlyLabel={contratoDiretoria(card) ? "Decisão exclusiva da Diretoria ou do Desenvolvedor, somente nos tipos autorizados." : isAuditor ? "Auditor · modo leitura — aprovação e rejeição indisponíveis." : "Fora da sua alçada · modo leitura — aprovação e rejeição indisponíveis."}
+              readOnlyLabel={contratoDiretoria(card) ? "Decisão exclusiva da Diretoria ou do Desenvolvedor, somente nos tipos autorizados." : isAuditor ? "Auditor · modo leitura — aprovação e rejeição indisponíveis." : acimaDaAlcada(card) ? "Essa compra ultrapassa a sua alçada de aprovação. Procure um aprovador com alçada que atenda este departamento." : "Fora da sua alçada · modo leitura — aprovação e rejeição indisponíveis."}
               onApprove={(sid, just) => approve(card, sid, just)}
               onReject={() => setRejecting(card)}
             />
@@ -304,6 +337,23 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
   const attachments = attachmentsOf(card);
   const directContract = contratoDiretoria(card);
   const isContract = card.kind === "contratos";
+
+  const compradorJust = useMemo(() => {
+    const comp = (data.compliance as Record<string, unknown> | undefined) ?? {};
+    const j = comp.justificativa_fornecedor_unico_comprador as { texto?: unknown; autor?: unknown; registrado_em?: unknown } | string | undefined;
+    const texto = typeof j === "string" ? j : typeof j?.texto === "string" ? j.texto : "";
+    if (!texto.trim()) return null;
+    const obj = typeof j === "object" && j ? j : {};
+    let em = "";
+    if (typeof obj.registrado_em === "string") {
+      const d = new Date(obj.registrado_em);
+      if (!isNaN(d.getTime())) {
+        const tz = { timeZone: "America/Sao_Paulo" } as const;
+        em = `${d.toLocaleDateString("pt-BR", tz)} às ${d.toLocaleTimeString("pt-BR", { ...tz, hour: "2-digit", minute: "2-digit" })}`;
+      }
+    }
+    return { texto: texto.trim(), autor: typeof obj.autor === "string" ? obj.autor : "", em };
+  }, [data]);
 
   const initialChosenId = suppliers.find((s) => s.chosen)?.id ?? "";
   const [selectedId, setSelectedId] = useState<string>(initialChosenId);
@@ -412,6 +462,20 @@ function ApprovalCard({ card, busy, readOnly = false, readOnlyLabel, onApprove, 
               </tbody>
             </table>
           </div>
+
+          {compradorJust && (
+            <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 p-3">
+              <div className="text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1">
+                <ShieldAlert className="h-3.5 w-3.5" /> Justificativa do Comprador (Fornecedor Único)
+              </div>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{compradorJust.texto}</p>
+              {(compradorJust.autor || compradorJust.em) && (
+                <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
+                  Registrado{compradorJust.autor ? ` por ${compradorJust.autor}` : ""}{compradorJust.em ? ` em ${compradorJust.em}` : ""}
+                </p>
+              )}
+            </div>
+          )}
 
           {needsJustificativa && (
             <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3">

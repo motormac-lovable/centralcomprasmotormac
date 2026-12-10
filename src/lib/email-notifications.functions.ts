@@ -16,7 +16,22 @@ function escapeHtml(s: string) {
     .replace(/'/g, "&#39;");
 }
 
-function buildHtml() {
+type PendingInfo = { codigo: string; solicitante: string; solicitanteEmail: string; comprador: string; local: string; resumo: string };
+
+function buildHtml(info?: PendingInfo | null) {
+  const linha = (rotulo: string, valor: string) => valor
+    ? `<tr><td style="padding:6px 0;font-size:13px;color:#667085;width:42%;vertical-align:top;">${rotulo}</td><td style="padding:6px 0;font-size:14px;color:#1a1a1a;font-weight:600;">${escapeHtml(valor)}</td></tr>`
+    : "";
+  const dados = info ? `<tr><td style="padding-bottom:20px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6faf8;border:1px solid #d6eadf;border-radius:10px;padding:14px 18px;">
+              ${linha("Número da solicitação", info.codigo)}
+              ${linha("Solicitante", info.solicitante + (info.solicitanteEmail ? ` (${info.solicitanteEmail})` : ""))}
+              ${linha("Comprador(a) responsável", info.comprador)}
+              ${linha("Departamento / Unidade", info.local)}
+              ${linha("Resumo da compra", info.resumo)}
+            </table>
+          </td></tr>
+          <tr><td align="center" style="font-size:13px;line-height:1.6;color:#555;padding-bottom:14px;">Em caso de dúvidas, entre em contato com o solicitante ou com o(a) comprador(a) responsável.</td></tr>` : "";
   return `<!DOCTYPE html>
 <html lang="pt-BR">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -33,6 +48,7 @@ function buildHtml() {
           <tr><td align="center" style="font-size:15px;line-height:1.65;color:#333;padding-bottom:14px;">
             Você possui nova(s) Solicitação(ões) de compra aguardando aprovação na Central de Compras Motormac.
           </td></tr>
+          ${dados}
           <tr><td align="center" style="font-size:14px;line-height:1.6;color:#555;padding-bottom:20px;">
             Acesse a Central de Compras clicando no link abaixo:
           </td></tr>
@@ -187,8 +203,31 @@ export const notifyApproversPending = createServerFn({ method: "POST" })
       return { ok: true, sent: 0 };
     }
 
-    const html = buildHtml();
-    const subject = "Solicitação aguarda a sua aprovação!";
+    let info: PendingInfo | null = null;
+    try {
+      const { data: card } = await supabaseAdmin
+        .from("kanban_cards")
+        .select("codigo_unico, requester_email, requester_name, buyer_name, unidade, empresa, title, data")
+        .eq("id", data.cardId)
+        .maybeSingle();
+      if (card) {
+        const d = ((card as any).data ?? {}) as Record<string, any>;
+        const lote = d.lote_numero ?? d.lote?.numero;
+        const codigo = `#${card.codigo_unico ?? ""}${lote ? ` - Lote ${lote}` : ""}`;
+        info = {
+          codigo,
+          solicitante: card.requester_name || "—",
+          solicitanteEmail: card.requester_email || "",
+          comprador: (card as any).buyer_name || "—",
+          local: [dept || d.departamento, (card as any).unidade, (card as any).empresa].filter(Boolean).join(" · "),
+          resumo: String((card as any).title ?? "").slice(0, 200),
+        };
+      }
+    } catch (e) {
+      console.error("[email] Não foi possível carregar os dados da solicitação", e);
+    }
+    const html = buildHtml(info);
+    const subject = info ? `Solicitação ${info.codigo} aguarda sua aprovação — Central de Compras Motormac` : "Solicitação aguarda a sua aprovação!";
 
     let sent = 0;
     const errors: string[] = [];
