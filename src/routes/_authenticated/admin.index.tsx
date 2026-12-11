@@ -17,7 +17,7 @@ import { translateError } from "@/lib/error-messages";
 import { EmailSettingsBlock } from "@/components/admin/EmailSettingsBlock";
 import { MaterialBuyersPanel } from "@/components/admin/MaterialBuyersPanel";
 import { SectoralMaterialsPanel } from "@/components/admin/SectoralMaterialsPanel";
-import { restaurarUsuario, usuariosNaoExcluidos } from "@/lib/registered-users";
+import { perfilOperacional, restaurarUsuario, usuariosNaoExcluidos } from "@/lib/registered-users";
 
 type App = Database["public"]["Tables"]["buyer_applications"]["Row"];
 type RoleRow = { user_id: string; role: Database["public"]["Enums"]["app_role"] };
@@ -618,7 +618,7 @@ function RegisteredUsers({
       {editing && (
         <EditUserModal
           row={editing}
-          allowedRoles={isOwner ? ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"] : ["admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]}
+          allowedRoles={isOwner ? ["owner", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"] : ["buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); reload(); onChanged?.(); }}
         />
@@ -644,17 +644,7 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
   const [email, setEmail] = useState(row.email ?? "");
   const [cpf, setCpf] = useState(row.cpf ?? "");
   const [phone, setPhone] = useState(row.phone ?? "");
-  const currentRole = row.roles.includes("owner") || isOwnerEmail(row.email)
-    ? "owner"
-    : row.roles.includes("admin")
-      ? "admin"
-      : row.roles.includes("aprovador")
-        ? "aprovador"
-        : row.roles.includes("buyer")
-          ? "buyer"
-          : row.roles.includes("solicitante")
-            ? "solicitante"
-            : "buyer";
+  const currentRole = isOwnerEmail(row.email) ? "owner" : perfilOperacional(row.roles);
   const [role, setRole] = useState<string>(currentRole);
   const [saving, setSaving] = useState(false);
   const [departments, setDepartments] = useState<string[]>([]);
@@ -781,11 +771,16 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
               onChange={(e) => setRole(e.target.value)}
               className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
             >
+              {!currentRole && <option value="">Sem perfil operacional</option>}
               {allowedRoles.map((r) => (
                 <option key={r} value={r}>{roleLabel[r] ?? r}</option>
               ))}
             </select>
           </label>
+
+          <p className="text-xs text-muted-foreground">
+            O cargo de Administrador é gerenciado separadamente em Gerenciar Administradores.
+          </p>
 
           {role === "aprovador" && (
             <div className="rounded-lg border-2 border-cyan-200 bg-cyan-50/50 p-3 space-y-3">

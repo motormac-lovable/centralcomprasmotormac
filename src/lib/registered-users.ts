@@ -1,5 +1,11 @@
 type RegisteredUser = { id: string; is_deleted?: boolean | null };
 
+// Administration is managed separately, never as the user's operational profile.
+export function perfilOperacional(roles: readonly string[]): string {
+  return ["owner", "aprovador", "buyer", "comprador_setorial", "solicitante", "auditor"]
+    .find((role) => roles.includes(role)) ?? "";
+}
+
 // Pending and confirmed removals also hide stale list responses.
 export function usuariosNaoExcluidos<T extends RegisteredUser>(rows: T[], removed: ReadonlySet<string>): T[] {
   return rows.filter((row) => !row.is_deleted && !removed.has(row.id));

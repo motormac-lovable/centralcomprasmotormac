@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { restaurarUsuario, usuariosNaoExcluidos } from "./registered-users";
+import { perfilOperacional, restaurarUsuario, usuariosNaoExcluidos } from "./registered-users";
+
+describe("perfil na edição de usuário", () => {
+  it("mostra Aprovador para quem também é Administrador", () => {
+    expect(perfilOperacional(["admin", "aprovador"])).toBe("aprovador");
+  });
+  it.each(["buyer", "comprador_setorial", "solicitante", "auditor"])("preserva o perfil %s junto do Administrador", (role) => {
+    expect(perfilOperacional(["admin", role])).toBe(role);
+  });
+  it("não inventa um perfil para quem só tem Administrador", () => {
+    expect(perfilOperacional(["admin"])).toBe("");
+  });
+  it("preserva a identificação do Proprietário", () => {
+    expect(perfilOperacional(["owner", "admin", "aprovador"])).toBe("owner");
+  });
+});
 
 describe("exclusão na lista de usuários", () => {
   const ana = { id: "ana", is_deleted: false };
