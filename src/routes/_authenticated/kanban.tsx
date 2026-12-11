@@ -2495,7 +2495,6 @@ function NewSupplierModal({
               <input value={frete} onChange={(e) => setFrete(maskCurrencyBRL(e.target.value) || "R$ 0,00")} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="R$ 0,00" inputMode="numeric" />
             </SupplierField>
           </div>
-          <p className="text-sm text-muted-foreground">Total do pedido (produtos + frete): <span className="font-semibold text-foreground">{totalComFrete(valor, frete)}</span></p>
 
           <SupplierField label="Observações">
             <textarea
