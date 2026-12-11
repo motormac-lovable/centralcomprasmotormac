@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Check, X, ShieldAlert, Mail, Crown, UserPlus, UserMinus, Pencil, Trash2, Ban, RotateCcw, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,6 +17,7 @@ import { translateError } from "@/lib/error-messages";
 import { EmailSettingsBlock } from "@/components/admin/EmailSettingsBlock";
 import { MaterialBuyersPanel } from "@/components/admin/MaterialBuyersPanel";
 import { SectoralMaterialsPanel } from "@/components/admin/SectoralMaterialsPanel";
+import { restaurarUsuario, usuariosNaoExcluidos } from "@/lib/registered-users";
 
 type App = Database["public"]["Tables"]["buyer_applications"]["Row"];
 type RoleRow = { user_id: string; role: Database["public"]["Enums"]["app_role"] };
@@ -345,7 +347,7 @@ function RegisteredUsers({
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
-  const [busy, setBusy] = useState(false);
+  const removedUserIds = useRef(new Set<string>());
   const deleteFn = useServerFn(deleteUserCompletely);
   const toggleActiveFn = useServerFn(setUserActiveState);
 
@@ -360,7 +362,7 @@ function RegisteredUsers({
       arr.push(r.role);
       byUser.set(r.user_id, arr);
     });
-    setRows((profiles ?? []).map((p: any) => ({ ...p, roles: byUser.get(p.id) ?? [] })));
+    setRows(usuariosNaoExcluidos((profiles ?? []).map((p: any) => ({ ...p, roles: byUser.get(p.id) ?? [] })), removedUserIds.current));
   };
 
   useEffect(() => { reload(); }, [refreshTick]);
@@ -378,6 +380,7 @@ function RegisteredUsers({
 
   const cleanNum = (v: string) => v.replace(/\D/g, "");
   const filtered = rows.filter((r) => {
+    if (r.is_deleted || removedUserIds.current.has(r.id)) return false;
     // Auditor nunca enxerga Proprietários.
     if (auditorOnly && (r.roles.includes("owner") || isOwnerEmail(r.email))) return false;
     // Cadastros ainda não aprovados (sem perfil concedido) não aparecem em Usuários Registrados.
@@ -403,20 +406,30 @@ function RegisteredUsers({
 
   const isOwnerRow = (u: Row) => u.roles.includes("owner") || isOwnerEmail(u.email);
 
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    setBusy(true);
-    try {
-      await deleteFn({ data: { user_id: deleting.id } });
-      toast.success("Usuário excluído com sucesso.");
+  const deleteMutation = useMutation({
+    mutationFn: (row: Row) => deleteFn({ data: { user_id: row.id } }),
+    onMutate: (row: Row) => {
+      const index = rows.findIndex((current) => current.id === row.id);
+      removedUserIds.current.add(row.id);
+      setRows((current) => usuariosNaoExcluidos(current, removedUserIds.current));
       setDeleting(null);
-      reload();
+      return { index };
+    },
+    onSuccess: () => {
+      toast.success("Usuário excluído com sucesso.");
+      void reload();
       onChanged?.();
-    } catch (e: any) {
-      toast.error(e?.message || "Falha ao excluir usuário.");
-    } finally {
-      setBusy(false);
-    }
+    },
+    onError: (error, row, context) => {
+      removedUserIds.current.delete(row.id);
+      setRows((current) => restaurarUsuario(current, row, context?.index ?? current.length));
+      toast.error(translateError(error instanceof Error ? error.message : "Falha ao excluir usuário."));
+    },
+  });
+
+  const confirmDelete = () => {
+    if (!deleting || deleteMutation.isPending) return;
+    deleteMutation.mutate(deleting);
   };
 
   const toggleActive = async (u: Row) => {
@@ -615,7 +628,7 @@ function RegisteredUsers({
       {deleting && (
         <ConfirmDeleteModal
           row={deleting}
-          busy={busy}
+          busy={deleteMutation.isPending}
           onCancel={() => setDeleting(null)}
           onConfirm={confirmDelete}
         />
