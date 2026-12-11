@@ -22,6 +22,7 @@ import {
   type Status, type Observation, type Supplier, type Attachment,
 } from "@/lib/cards";
 import { getCompradoraByCodigo } from "@/lib/apollo-buyers";
+import { ajustarTotalPorFrete, totalComFrete } from "@/lib/supplier-freight";
 import { MATERIAIS_APOLLO, UNIDADES_MEDIDA_APOLLO } from "@/lib/apollo-data";
 import { useUserStatuses, decorateUserName } from "@/lib/user-status";
 import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
@@ -2274,7 +2275,7 @@ function SuppliersTable({
   const [showModal, setShowModal] = useState(false);
 
   const handleConfirm = (data: {
-    fornecedor: string; valor: string; prazo: string; condicao: string; observacao: string;
+    fornecedor: string; valor: string; frete: string; prazo: string; condicao: string; observacao: string;
     cnpj: string; email: string; telefone: string;
   }) => {
     onChange({
@@ -2284,6 +2285,7 @@ function SuppliersTable({
       email: data.email,
       telefone: data.telefone,
       valor: data.valor,
+      frete: data.frete,
       prazo: data.prazo,
       condicao: data.condicao,
       observacao: data.observacao,
@@ -2313,6 +2315,7 @@ function SuppliersTable({
               <tr>
                 <th className="p-2 text-center w-12">Escolhido</th>
                 <th className="p-2 text-left">Fornecedor</th>
+                <th className="p-2 text-left">Frete</th>
                 <th className="p-2 text-left">Valor Total</th>
                 <th className="p-2 text-left">Prazo</th>
                 <th className="p-2 text-left">Condição</th>
@@ -2345,6 +2348,7 @@ function SuppliersTable({
                   </td>
                   {readOnly ? (
                     <>
+                      <td className="p-2 text-sm">{s.frete || "R$ 0,00"}</td>
                       <td className="p-2 text-sm">{s.valor || "—"}</td>
                       <td className="p-2 text-sm">{s.prazo || "—"}</td>
                       <td className="p-2 text-sm">{s.condicao || "—"}</td>
@@ -2352,6 +2356,7 @@ function SuppliersTable({
                     </>
                   ) : (
                     <>
+                      <td className="p-1">{lot ? <span className="px-2">{s.frete || "R$ 0,00"}</span> : <CellInput value={s.frete ?? "R$ 0,00"} onChange={(v) => { const f = maskCurrencyBRL(v) || "R$ 0,00"; onChange({ ...s, frete: f, valor: ajustarTotalPorFrete(s.valor, s.frete, f) }); }} placeholder="R$ 0,00" />}</td>
                       <td className="p-1">{lot ? <span className="px-2">{s.valor}</span> : <CellInput value={s.valor} onChange={(v) => onChange({ ...s, valor: v })} placeholder="R$ 0,00" />}</td>
                       <td className="p-1"><CellInput value={s.prazo} onChange={(v) => onChange({ ...s, prazo: v })} placeholder="10 dias" /></td>
                       <td className="p-1"><CellInput value={s.condicao} onChange={(v) => onChange({ ...s, condicao: v })} placeholder="30/60" /></td>
@@ -2382,12 +2387,13 @@ function NewSupplierModal({
 }: {
   onClose: () => void;
   onConfirm: (data: {
-    fornecedor: string; valor: string; prazo: string; condicao: string; observacao: string;
+    fornecedor: string; valor: string; frete: string; prazo: string; condicao: string; observacao: string;
     cnpj: string; email: string; telefone: string;
   }) => void;
 }) {
   const [fornecedor, setFornecedor] = useState("");
   const [valor, setValor] = useState("");
+  const [frete, setFrete] = useState("R$ 0,00");
   const [prazo, setPrazo] = useState("");
   const [condicao, setCondicao] = useState("");
   const [observacao, setObservacao] = useState("");
@@ -2410,7 +2416,8 @@ function NewSupplierModal({
     if (Object.keys(e).length > 0) return;
     onConfirm({
       fornecedor: fornecedor.trim(),
-      valor: valor.trim(),
+      valor: totalComFrete(valor, frete),
+      frete: frete || "R$ 0,00",
       prazo: prazo.trim(),
       condicao: condicao.trim(),
       observacao: observacao.trim(),
@@ -2420,7 +2427,7 @@ function NewSupplierModal({
     });
   };
 
-  const condicoesSugeridas = ["À vista", "Faturado 28 dias", "30 dias", "30/60", "30/60/90", "Boleto 15 dias"];
+  const condicoesSugeridas = ["À vista", "Depósito", "Antecipado", "Faturado 28 dias", "30 dias", "30/60", "30/60/90", "Boleto 15 dias"];
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
@@ -2448,7 +2455,7 @@ function NewSupplierModal({
           </SupplierField>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <SupplierField label="Valor total *" error={errors.valor}>
+            <SupplierField label="Valor dos produtos *" error={errors.valor}>
               <input
                 value={valor}
                 onChange={(e) => setValor(maskCurrencyBRL(e.target.value))}
@@ -2480,9 +2487,15 @@ function NewSupplierModal({
             </datalist>
           </SupplierField>
 
-          <SupplierField label="CNPJ *" error={errors.cnpj}>
-            <input value={cnpj} onChange={(e) => setCnpj(maskCnpjLocal(e.target.value))} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="00.000.000/0000-00" inputMode="numeric" />
-          </SupplierField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <SupplierField label="CNPJ *" error={errors.cnpj}>
+              <input value={cnpj} onChange={(e) => setCnpj(maskCnpjLocal(e.target.value))} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="00.000.000/0000-00" inputMode="numeric" />
+            </SupplierField>
+            <SupplierField label="Frete">
+              <input value={frete} onChange={(e) => setFrete(maskCurrencyBRL(e.target.value) || "R$ 0,00")} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="R$ 0,00" inputMode="numeric" />
+            </SupplierField>
+          </div>
+          <p className="text-sm text-muted-foreground">Total do pedido (produtos + frete): <span className="font-semibold text-foreground">{totalComFrete(valor, frete)}</span></p>
 
           <SupplierField label="Observações">
             <textarea

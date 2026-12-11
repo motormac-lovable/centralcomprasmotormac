@@ -33,3 +33,4 @@
 - Material→buyer reassignment lives in public.material_buyer_overrides (admin/owner write) and material_buyer_suggestions (buyers propose, admin approves); getCompradoraByCodigo consults overrides loaded via material-buyers.ts before the Apollo sheet, so the spreadsheet stays the untouched default.
 - Lots reuse cards and approval RPC to preserve rules.
 - Compra Setorial: sectoral_material_flags + src/lib/sectoral.ts, enforced by validate_sectoral_flow trigger; never touches approvals.
+- Supplier quote freight lives in Supplier.frete (src/lib/supplier-freight.ts) and is already included in Supplier.valor, so approvals, ceilings, PO and Pipefy keep reading one total.

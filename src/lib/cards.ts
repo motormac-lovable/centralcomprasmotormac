@@ -41,6 +41,8 @@ export type Supplier = {
   email?: string;
   telefone?: string;
   observacao?: string;
+  /** Frete já incluído em valor (total do pedido). */
+  frete?: string;
 };
 
 export type Attachment = { name: string; path: string; size: number; uploaded_at: string };
