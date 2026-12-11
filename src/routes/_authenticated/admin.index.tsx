@@ -318,7 +318,7 @@ function AdminPage() {
 
       <RegisteredUsers refreshTick={usersRefreshTick} onChanged={() => setAdminsRefreshTick((t) => t + 1)} />
 
-      {isOwner && <OwnerAdminManager refreshTick={adminsRefreshTick} onChanged={() => setUsersRefreshTick((t) => t + 1)} />}
+      {(isOwner || isAdmin) && <OwnerAdminManager refreshTick={adminsRefreshTick} onChanged={() => setUsersRefreshTick((t) => t + 1)} />}
 
       <MaterialBuyersPanel canManage />
       <SectoralMaterialsPanel />
@@ -928,13 +928,14 @@ function ConfirmDeleteModal({ row, busy, onCancel, onConfirm }: { row: ProfileRo
 
 function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: number; onChanged?: () => void } = {}) {
   const [admins, setAdmins] = useState<Array<RoleRow & { profile?: ProfileRow }>>([]);
-  const [approvedBuyers, setApprovedBuyers] = useState<Array<RoleRow & { profile?: ProfileRow }>>([]);
+  const [approvedBuyers, setApprovedBuyers] = useState<Array<RoleRow & { profile?: ProfileRow; origens?: string[] }>>([]);
+  const { isOwner: callerIsOwner, user: caller } = useAuth();
 
   const reload = async () => {
     const { data: roles } = await supabase
       .from("user_roles")
       .select("user_id, role")
-      .in("role", ["admin", "buyer"]);
+      .in("role", ["admin", "buyer", "aprovador", "comprador_setorial", "owner"]);
     const ids = Array.from(new Set((roles ?? []).map((r) => r.user_id)));
     let profiles: ProfileRow[] = [];
     if (ids.length) {
@@ -944,10 +945,22 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
     const decorate = (r: RoleRow) => ({ ...r, profile: profiles.find((p) => p.id === r.user_id) });
     setAdmins(((roles ?? []).filter((r) => r.role === "admin") as RoleRow[]).map(decorate));
     // Usuário inativo é inelegível para promoção: some da lista de compradores elegíveis.
+    // Elegíveis: Compradores e Aprovadores ativos. Comprador Setorial e Proprietário não entram.
+    const all = (roles ?? []) as RoleRow[];
+    const excluidos = new Set(all.filter((r) => r.role === "comprador_setorial" || r.role === "owner").map((r) => r.user_id));
+    const origensPorUsuario = new Map<string, string[]>();
+    for (const r of all) {
+      if ((r.role === "buyer" || r.role === "aprovador") && !excluidos.has(r.user_id)) {
+        const lista = origensPorUsuario.get(r.user_id) ?? [];
+        lista.push(r.role === "buyer" ? "Comprador" : "Aprovador");
+        origensPorUsuario.set(r.user_id, lista);
+      }
+    }
     setApprovedBuyers(
-      ((roles ?? []).filter((r) => r.role === "buyer") as RoleRow[])
-        .map(decorate)
-        .filter((b) => isEligibleForAdmin(b.profile as any)),
+      Array.from(origensPorUsuario.entries())
+        .map(([user_id, origens]) => ({ ...decorate({ user_id, role: "buyer" } as RoleRow), origens }))
+        .filter((b) => isEligibleForAdmin(b.profile as any) && !isOwnerEmail(b.profile?.email))
+        .sort((a, b) => (a.profile?.full_name ?? "").localeCompare(b.profile?.full_name ?? "", "pt-BR")),
     );
   };
 
@@ -958,7 +971,7 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
     if (!isEligibleForAdmin(target?.profile as any)) return toast.error("Usuário inativo não pode ser promovido a Administrador.");
     const { error } = await supabase.from("user_roles").insert({ user_id: uid, role: "admin" });
     if (error) return toast.error(translateError(error, "Não foi possível promover o usuário."));
-    toast.success("Comprador promovido a Administrador.");
+    toast.success("Usuário promovido a Administrador.");
     reload();
     onChanged?.();
   };
@@ -993,7 +1006,7 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Gerenciar Administradores</h2>
           <p className="text-xs text-muted-foreground">
-            Área exclusiva do Proprietário. Promova um Comprador aprovado a Administrador ou revogue o papel.
+            Proprietário e Administradores podem promover Compradores ou Aprovadores a Administrador, ou revogar o papel.
           </p>
         </div>
       </div>
@@ -1020,12 +1033,16 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
                       <div className="text-sm font-medium truncate">{a.profile?.full_name || "—"}</div>
                       <div className="text-xs text-muted-foreground truncate">{a.profile?.email}</div>
                     </div>
+                    {(a.user_id === caller?.id || isOwnerEmail(a.profile?.email) || (isProtectedUserEmail(a.profile?.email) && !callerIsOwner)) ? (
+                      <span className="text-[11px] text-muted-foreground">{a.user_id === caller?.id ? "Você" : "Protegido"}</span>
+                    ) : (
                     <button
                       onClick={() => demote(a.user_id)}
                       className="inline-flex items-center gap-1 rounded-md bg-destructive text-destructive-foreground px-3 py-1.5 text-xs font-semibold hover:opacity-90"
                     >
                       <UserMinus className="h-3.5 w-3.5" /> Revogar
                     </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -1037,7 +1054,7 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
         </div>
 
         <div className="p-5 flex flex-col">
-          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2"><UserPlus className="h-4 w-4 text-primary" /> Compradores elegíveis</h3>
+          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2"><UserPlus className="h-4 w-4 text-primary" /> Compradores e Aprovadores elegíveis</h3>
           <input
             value={buyerQ}
             onChange={(e) => setBuyerQ(e.target.value)}
@@ -1046,7 +1063,7 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
           />
           <div className="overflow-auto scrollbar-thin max-h-[450px]">
             {buyersOnly.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Nenhum comprador disponível para promoção.</p>
+              <p className="text-xs text-muted-foreground">Nenhum comprador ou aprovador disponível para promoção.</p>
             ) : filteredBuyers.length === 0 ? (
               <p className="text-xs text-muted-foreground">Nenhum usuário encontrado para esta busca.</p>
             ) : (
@@ -1056,20 +1073,29 @@ function OwnerAdminManager({ refreshTick = 0, onChanged }: { refreshTick?: numbe
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">{b.profile?.full_name || "—"}</div>
                       <div className="text-xs text-muted-foreground truncate">{b.profile?.email}</div>
+                      <div className="mt-1 flex gap-1">
+                        {(b.origens ?? []).map((o) => (
+                          <span key={o} className="text-[10px] rounded-full bg-muted px-2 py-0.5 font-medium">{o}</span>
+                        ))}
+                      </div>
                     </div>
+                    {isProtectedUserEmail(b.profile?.email) && !callerIsOwner ? (
+                      <span className="text-[11px] text-muted-foreground">Protegido</span>
+                    ) : (
                     <button
                       onClick={() => promote(b.user_id)}
                       className="inline-flex items-center gap-1 rounded-md bg-emerald-600 text-white px-3 py-1.5 text-xs font-semibold hover:bg-emerald-700"
                     >
                       <UserPlus className="h-3.5 w-3.5" /> Promover
                     </button>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
           </div>
           <div className="mt-3 pt-2 border-t text-xs text-muted-foreground">
-            Exibindo {filteredBuyers.length} de {buyersOnly.length} {buyersOnly.length === 1 ? "comprador" : "compradores"}
+            Exibindo {filteredBuyers.length} de {buyersOnly.length} {buyersOnly.length === 1 ? "usuário elegível" : "usuários elegíveis"}
           </div>
         </div>
       </div>
