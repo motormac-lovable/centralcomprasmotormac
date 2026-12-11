@@ -20,9 +20,9 @@ type PendingInfo = { codigo: string; solicitante: string; solicitanteEmail: stri
 
 function buildHtml(info?: PendingInfo | null) {
   const linha = (rotulo: string, valor: string) => valor
-    ? `<tr><td style="padding:6px 0;font-size:13px;color:#667085;width:42%;vertical-align:top;">${rotulo}</td><td style="padding:6px 0;font-size:14px;color:#1a1a1a;font-weight:600;">${escapeHtml(valor)}</td></tr>`
+    ? `<tr><td style="padding:6px 0;font-size:13px;color:#667085;width:42%;vertical-align:top;">${rotulo}</td><td style="padding:6px 0;font-size:14px;color:#1a1a1a;font-weight:400;">${escapeHtml(valor)}</td></tr>`
     : "";
-  const dados = info ? `<tr><td style="padding-bottom:20px;">
+  const dados = info ? `<tr><td style="padding-bottom:10px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6faf8;border:1px solid #d6eadf;border-radius:10px;padding:14px 18px;">
               ${linha("Número da solicitação", info.codigo)}
               ${linha("Solicitante", info.solicitante + (info.solicitanteEmail ? ` (${info.solicitanteEmail})` : ""))}
@@ -31,7 +31,7 @@ function buildHtml(info?: PendingInfo | null) {
               ${linha("Resumo da compra", info.resumo)}
             </table>
           </td></tr>
-          <tr><td align="center" style="font-size:13px;line-height:1.6;color:#555;padding-bottom:14px;">Em caso de dúvidas, entre em contato com o solicitante ou com o(a) comprador(a) responsável.</td></tr>` : "";
+          <tr><td align="center" style="font-size:13px;line-height:1.6;color:#555;padding-bottom:7px;">Em caso de dúvidas, entre em contato com o solicitante ou com o(a) comprador(a) responsável.</td></tr>` : "";
   return `<!DOCTYPE html>
 <html lang="pt-BR">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -39,23 +39,23 @@ function buildHtml(info?: PendingInfo | null) {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:40px 16px;">
       <tr><td align="center">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:36px 36px 40px;border:1px solid #eceff3;">
-          <tr><td align="center" style="padding:12px 0 36px;">
-            <img src="${LOGO_URL}" alt="Motormac" width="110" height="110" style="display:block;border:0;width:110px;height:auto;max-width:45%;">
+          <tr><td align="center" style="padding:6px 0 18px;">
+            <img src="${LOGO_URL}" alt="Motormac" width="140" height="85" style="display:block;margin:0 auto;border:0;width:140px;height:auto;max-width:100%;">
           </td></tr>
-          <tr><td align="center" style="font-size:22px;font-weight:700;color:#0f6b3f;padding-bottom:20px;">
+          <tr><td align="center" style="font-size:22px;font-weight:700;color:#0f6b3f;padding-bottom:10px;">
             Olá, Aprovador
           </td></tr>
-          <tr><td align="center" style="font-size:15px;line-height:1.65;color:#333;padding-bottom:14px;">
+          <tr><td align="center" style="font-size:15px;line-height:1.65;color:#333;padding-bottom:7px;">
             Você possui nova(s) Solicitação(ões) de compra aguardando aprovação na Central de Compras Motormac.
           </td></tr>
           ${dados}
-          <tr><td align="center" style="font-size:14px;line-height:1.6;color:#555;padding-bottom:20px;">
+          <tr><td align="center" style="font-size:14px;line-height:1.6;color:#555;padding-bottom:10px;">
             Acesse a Central de Compras clicando no link abaixo:
           </td></tr>
-          <tr><td align="center" style="padding-bottom:8px;">
+          <tr><td align="center" style="padding-bottom:4px;">
             <a href="${APP_URL}" target="_blank" style="color:#0f6b3f;text-decoration:underline;font-size:15px;font-weight:600;">http://compras.motormac.local/</a>
           </td></tr>
-          <tr><td align="center" style="font-size:11px;color:#9aa0a6;padding-top:32px;">
+          <tr><td align="center" style="font-size:11px;color:#9aa0a6;padding-top:16px;">
             Mensagem automática — favor não responder.
           </td></tr>
         </table>
@@ -83,7 +83,7 @@ function buildRejectedHtml(params: {
       <tr><td align="center">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:36px 36px 40px;border:1px solid #eceff3;">
           <tr><td align="center" style="padding:12px 0 36px;">
-            <img src="${LOGO_URL}" alt="Motormac" width="110" height="110" style="display:block;border:0;width:110px;height:auto;max-width:45%;">
+            <img src="${LOGO_URL}" alt="Motormac" width="140" height="85" style="display:block;margin:0 auto;border:0;width:140px;height:auto;max-width:100%;">
           </td></tr>
           <tr><td align="center" style="font-size:22px;font-weight:700;color:#b42318;padding-bottom:20px;">
             Olá, ${g}
@@ -382,7 +382,7 @@ function buildApprovedHtml(params: { nome: string; perfil: string }) {
       <tr><td align="center">
         <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:36px 36px 40px;border:1px solid #eceff3;">
           <tr><td align="center" style="padding:12px 0 28px;">
-            <img src="${LOGO_URL}" alt="Motormac" width="110" height="110" style="display:block;border:0;width:110px;height:auto;max-width:45%;">
+            <img src="${LOGO_URL}" alt="Motormac" width="140" height="85" style="display:block;margin:0 auto;border:0;width:140px;height:auto;max-width:100%;">
           </td></tr>
           <tr><td align="center" style="font-size:22px;font-weight:700;color:#0f6b3f;padding-bottom:20px;">
             Olá, ${n}
