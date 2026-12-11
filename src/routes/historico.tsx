@@ -33,9 +33,9 @@ export const Route = createFileRoute("/historico")({
 });
 
 function HistoryPage() {
-  const { isOwner, isAdmin } = useAuth();
-  // Proprietário e Administrador veem o mesmo Histórico de Solicitações.
-  return isOwner || isAdmin ? <RequestsHistoryView history /> : <HistoricoPage />;
+  const { isOwner, isAdmin, isBuyer } = useAuth();
+  // Proprietário, Administrador e Comprador veem o mesmo Histórico de Solicitações.
+  return isOwner || isAdmin || isBuyer ? <RequestsHistoryView history /> : <HistoricoPage />;
 }
 
 type Kind = Database["public"]["Enums"]["card_kind"];

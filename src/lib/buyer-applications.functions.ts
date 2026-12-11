@@ -135,7 +135,7 @@ export const approveBuyerApplication = createServerFn({ method: "POST" })
       .from("user_roles")
       .delete()
       .eq("user_id", uid!)
-      .in("role", ["admin", "buyer", "solicitante", "aprovador", "auditor"]);
+      .in("role", ["admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]);
     const { error: rErr } = await supabaseAdmin
       .from("user_roles")
       .insert({ user_id: uid!, role: data.role } as never);
@@ -177,6 +177,31 @@ export const rejectBuyerApplication = createServerFn({ method: "POST" })
         decided_at: new Date().toISOString(),
       } as never)
       .eq("id", data.application_id);
+    if (error) throw new Error(error.message);
+    // Reprovado não mantém perfil de acesso (o de Proprietário nunca é removido).
+    const { data: app } = await supabaseAdmin.from("buyer_applications").select("user_id").eq("id", data.application_id).maybeSingle();
+    const uid = (app as { user_id: string | null } | null)?.user_id;
+    if (uid) {
+      await supabaseAdmin.from("user_roles").delete().eq("user_id", uid)
+        .in("role", ["admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]);
+    }
+    return { ok: true };
+  });
+
+export const undoRejectBuyerApplication = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ application_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: isOwner } = await supabase.rpc("has_role", { _user_id: userId, _role: "owner" });
+    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (!isOwner && !isAdmin) throw new Error("Sem permissão.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("buyer_applications")
+      .update({ status: "pending", decided_by: null, decided_at: null } as never)
+      .eq("id", data.application_id)
+      .eq("status", "rejected");
     if (error) throw new Error(error.message);
     return { ok: true };
   });

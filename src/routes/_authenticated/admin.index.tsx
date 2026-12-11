@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { isOwnerEmail } from "@/lib/owner-emails";
 import { isProtectedUserEmail, isEligibleForAdmin } from "@/lib/protected-users";
 import { deleteUserCompletely, updateUserRole, setUserActiveState, updateUserEmail } from "@/lib/admin-users.functions";
-import { approveBuyerApplication, rejectBuyerApplication } from "@/lib/buyer-applications.functions";
+import { approveBuyerApplication, rejectBuyerApplication, undoRejectBuyerApplication } from "@/lib/buyer-applications.functions";
 import { notifyUserApproved } from "@/lib/email-notifications.functions";
 import { DEPARTAMENTOS_APOLLO } from "@/lib/apollo-data";
 import type { Database } from "@/integrations/supabase/types";
@@ -110,6 +110,7 @@ function AdminPage() {
 
   const approveFn = useServerFn(approveBuyerApplication);
   const rejectFn = useServerFn(rejectBuyerApplication);
+  const undoRejectFn = useServerFn(undoRejectBuyerApplication);
   const notifyApprovedFn = useServerFn(notifyUserApproved);
 
   const approve = async (app: App) => {
@@ -157,6 +158,7 @@ function AdminPage() {
   };
 
   const reject = async (app: App) => {
+    setApps((prev) => prev.map((x) => (x.id === app.id ? { ...x, status: "rejected" as App["status"], decided_at: new Date().toISOString() } : x)));
     try {
       await rejectFn({ data: { application_id: app.id } });
       toast.success("Cadastro reprovado.", { description: `Simulação: notificação enviada para ${app.email}.` });
@@ -164,6 +166,17 @@ function AdminPage() {
     } catch (err) {
       toast.error(translateError(err, "Não foi possível reprovar o cadastro."));
     }
+  };
+
+  const undoReject = async (app: App) => {
+    setApps((prev) => prev.map((x) => (x.id === app.id ? { ...x, status: "pending" as App["status"], decided_at: null } : x)));
+    try {
+      await undoRejectFn({ data: { application_id: app.id } });
+      toast.success("Reprovação desfeita. O cadastro voltou para Pendente.");
+    } catch (err) {
+      toast.error(translateError(err, "Não foi possível desfazer a reprovação."));
+    }
+    reload();
   };
 
   return (
@@ -248,7 +261,7 @@ function AdminPage() {
                   <StatusPill status={a.status} />
                 </td>
                 <td className="p-4 text-right">
-                  {a.status === "pending" ? (
+                  {a.status === "pending" || a.status === "rejected" ? (
                     <div className="inline-flex items-center gap-2">
                       <select
                         value={selectedRole[a.id] ?? ""}
@@ -270,10 +283,17 @@ function AdminPage() {
                       >
                         <Check className="h-3.5 w-3.5" /> {approvingId === a.id ? "Aprovando…" : "Aprovar"}
                       </button>
+                      {a.status === "rejected" ? (
+                        <button onClick={() => undoReject(a)}
+                          className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-muted">
+                          Desfazer reprovação
+                        </button>
+                      ) : (
                       <button onClick={() => reject(a)}
                         className="inline-flex items-center gap-1 rounded-md bg-destructive text-destructive-foreground px-3 py-1.5 text-xs font-semibold hover:opacity-90">
                         <X className="h-3.5 w-3.5" /> Reprovar
                       </button>
+                      )}
                     </div>
                   ) : (
                     <span className="text-xs text-muted-foreground">
@@ -360,6 +380,8 @@ function RegisteredUsers({
   const filtered = rows.filter((r) => {
     // Auditor nunca enxerga Proprietários.
     if (auditorOnly && (r.roles.includes("owner") || isOwnerEmail(r.email))) return false;
+    // Cadastros ainda não aprovados (sem perfil concedido) não aparecem em Usuários Registrados.
+    if (r.roles.length === 0 && !isOwnerEmail(r.email)) return false;
     // Comprador/Auditor: Gestão de Solicitantes filtra usuários que TÊM (apenas) o perfil solicitante.
     if (restrictedTo === "solicitante") {
       if (!r.roles.includes("solicitante")) return false;

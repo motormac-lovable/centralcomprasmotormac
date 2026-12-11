@@ -195,7 +195,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
 
   const approverScope = isApprover && !isOwner && !isAdmin && !isBuyer;
   // Proprietário e Administrador: visão completa de todas as solicitações.
-  const ownerScope = isOwner || isAdmin;
+  const ownerScope = isOwner || isAdmin || (history && isBuyer);
 
   const isOwnRequest = (it: Card) =>
     it.requester_id === user?.id ||
