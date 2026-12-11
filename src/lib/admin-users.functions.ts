@@ -149,14 +149,14 @@ export const setUserActiveState = createServerFn({ method: "POST" })
 /**
  * Atualiza o papel (role) de um usuário registrado.
  */
+export const updateUserRoleSchema = z.object({
+  user_id: z.string().uuid(),
+  role: z.enum(["owner", "admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]),
+});
+
 export const updateUserRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) =>
-    z.object({
-      user_id: z.string().uuid(),
-      role: z.enum(["owner", "admin", "buyer", "solicitante", "aprovador", "auditor"]),
-    }).parse(data),
-  )
+  .inputValidator((data) => updateUserRoleSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { userId, claims } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -200,7 +200,7 @@ export const updateUserRole = createServerFn({ method: "POST" })
 
     await supabaseAdmin
       .from("user_roles").delete().eq("user_id", data.user_id)
-      .in("role", ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor"]);
+      .in("role", ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]);
 
     const { error } = await supabaseAdmin
       .from("user_roles").insert({ user_id: data.user_id, role: data.role });

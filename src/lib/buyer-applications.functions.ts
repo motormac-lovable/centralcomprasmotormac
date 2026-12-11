@@ -87,9 +87,9 @@ export const registerBuyerApplicant = createServerFn({ method: "POST" })
 // Aprovação: cria o usuário no auth (se ainda não existir) e atribui o papel.
 // Apenas Owner/Admin autenticados podem aprovar.
 // ---------------------------------------------------------------------------
-const approveSchema = z.object({
+export const approveSchema = z.object({
   application_id: z.string().uuid(),
-  role: z.enum(["admin", "buyer", "solicitante", "aprovador", "auditor"]),
+  role: z.enum(["admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]),
 });
 
 export const approveBuyerApplication = createServerFn({ method: "POST" })
