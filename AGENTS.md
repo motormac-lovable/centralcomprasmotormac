@@ -32,4 +32,4 @@
 - New-request forms are disabled per hostname via browser-safe src/lib/request-host.ts (Hub, FormShell, createCard); only the public Lovable host is listed so the internal compras.motormac.local install and Kanban/approvals stay fully active.
 - Material→buyer reassignment lives in public.material_buyer_overrides (admin/owner write) and material_buyer_suggestions (buyers propose, admin approves); getCompradoraByCodigo consults overrides loaded via material-buyers.ts before the Apollo sheet, so the spreadsheet stays the untouched default.
 - Lots reuse cards and approval RPC to preserve rules.
-- Compra Setorial: authorizations live in public.sectoral_material_flags (admin/owner toggle); browser-safe rules in src/lib/sectoral.ts plus the validate_sectoral_flow trigger, so tipo_fluxo="setorial" only sticks when every item is authorized; approvals and transitions stay untouched.
+- Compra Setorial: sectoral_material_flags + src/lib/sectoral.ts, enforced by validate_sectoral_flow trigger; never touches approvals.
