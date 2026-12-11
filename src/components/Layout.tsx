@@ -30,7 +30,7 @@ const APPROVER_PATHS: string[] = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { user, loading, isOwner, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, fullName } = useAuth();
+  const { user, loading, isOwner, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, isSectoralBuyer, fullName } = useAuth();
   const navigate = useNavigate();
   const { minhasCount, aprovacoesCount, adminCount, historicoCount, mensagensCount } = useNavBadges();
   useToastNotifications();
@@ -90,8 +90,8 @@ export function Layout({ children }: { children: ReactNode }) {
   // Auditor: PODE emitir solicitações e acessar Admin (parcial — Gestão de Solicitantes com exclusão),
   // mas é somente leitura no Kanban e no Painel de Aprovações.
   const showBuyerLinks = isBuyer || isAuditor;
-  const canRequest = isSolicitante || isApprover || isBuyer || isAuditor;
-  const showMinhasSolicitacoes = (isSolicitante || isApprover) && !isBuyer && !isAdmin && !isAuditor;
+  const canRequest = isSolicitante || isApprover || isBuyer || isAuditor || isSectoralBuyer;
+  const showMinhasSolicitacoes = (isSolicitante || isApprover || isSectoralBuyer) && !isBuyer && !isAdmin && !isAuditor;
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -123,6 +123,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 <NavLink to="/protocolo" active={pathname.startsWith("/protocolo")} icon={<FileCheck2 className="h-4 w-4" />}>Protocolo</NavLink>
                 <NavLink to="/historico" active={pathname.startsWith("/historico")} icon={<History className="h-4 w-4" />} badge={historicoCount}>Histórico</NavLink>
               </>
+            )}
+            {isSectoralBuyer && !showBuyerLinks && (
+              <NavLink to="/kanban" active={pathname.startsWith("/kanban")} icon={<Trello className="h-4 w-4" />}>Kanban</NavLink>
             )}
             {/* Admin: Proprietário/Administrador com poder total; Comprador com Gestão de Solicitantes;
                 Auditor com Gestão de Solicitantes (apenas exclusão). */}

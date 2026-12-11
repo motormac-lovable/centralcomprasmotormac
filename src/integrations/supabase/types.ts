@@ -524,6 +524,31 @@ export type Database = {
           },
         ]
       }
+      sectoral_material_flags: {
+        Row: {
+          autorizado: boolean
+          codigo: string
+          updated_at: string
+          updated_by: string | null
+          updated_by_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          autorizado?: boolean
+          codigo: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Update: {
+          autorizado?: boolean
+          codigo?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Relationships: []
+      }
       user_audit_log: {
         Row: {
           action: string
@@ -1015,6 +1040,7 @@ export type Database = {
         | "solicitante"
         | "aprovador"
         | "auditor"
+        | "comprador_setorial"
       application_status: "pending" | "approved" | "rejected"
       card_kind: "compras" | "contratos" | "frete" | "materiais"
       card_status:
@@ -1158,6 +1184,7 @@ export const Constants = {
         "solicitante",
         "aprovador",
         "auditor",
+        "comprador_setorial",
       ],
       application_status: ["pending", "approved", "rejected"],
       card_kind: ["compras", "contratos", "frete", "materiais"],

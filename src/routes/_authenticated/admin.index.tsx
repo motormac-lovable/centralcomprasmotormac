@@ -15,6 +15,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { translateError } from "@/lib/error-messages";
 import { EmailSettingsBlock } from "@/components/admin/EmailSettingsBlock";
 import { MaterialBuyersPanel } from "@/components/admin/MaterialBuyersPanel";
+import { SectoralMaterialsPanel } from "@/components/admin/SectoralMaterialsPanel";
 
 type App = Database["public"]["Tables"]["buyer_applications"]["Row"];
 type RoleRow = { user_id: string; role: Database["public"]["Enums"]["app_role"] };
@@ -97,8 +98,8 @@ function AdminPage() {
 
 
   type AppRole = Database["public"]["Enums"]["app_role"];
-  const roleLabel: Record<AppRole, string> = { owner: "Proprietário", admin: "Administrador", buyer: "Comprador", solicitante: "Solicitante", aprovador: "Aprovador", auditor: "Auditor" };
-  const allowedRoles: AppRole[] = isOwner ? ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor"] : ["admin", "buyer", "solicitante", "aprovador", "auditor"];
+  const roleLabel: Record<AppRole, string> = { owner: "Proprietário", admin: "Administrador", buyer: "Comprador", solicitante: "Solicitante", aprovador: "Aprovador", auditor: "Auditor", comprador_setorial: "Comprador Setorial" };
+  const allowedRoles: AppRole[] = isOwner ? ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"] : ["admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"];
   const [selectedRole, setSelectedRole] = useState<Record<string, AppRole | "">>({});
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [usersRefreshTick, setUsersRefreshTick] = useState(0);
@@ -298,6 +299,7 @@ function AdminPage() {
       {isOwner && <OwnerAdminManager refreshTick={adminsRefreshTick} onChanged={() => setUsersRefreshTick((t) => t + 1)} />}
 
       <MaterialBuyersPanel canManage />
+      <SectoralMaterialsPanel />
     </div>
   );
 }
@@ -343,13 +345,14 @@ function RegisteredUsers({
 
   useEffect(() => { reload(); }, [refreshTick]);
 
-  const roleLabel: Record<string, string> = { owner: "Proprietário", admin: "Administrador", buyer: "Comprador", solicitante: "Solicitante", aprovador: "Aprovador", auditor: "Auditor" };
+  const roleLabel: Record<string, string> = { owner: "Proprietário", admin: "Administrador", buyer: "Comprador", solicitante: "Solicitante", aprovador: "Aprovador", auditor: "Auditor", comprador_setorial: "Comprador Setorial" };
   const roleStyle: Record<string, string> = {
     owner: "bg-amber-100 text-amber-800",
     admin: "bg-blue-100 text-blue-800",
     buyer: "bg-emerald-100 text-emerald-800",
     solicitante: "bg-violet-100 text-violet-800",
     aprovador: "bg-cyan-100 text-cyan-800",
+    comprador_setorial: "bg-violet-100 text-violet-800",
     auditor: "bg-slate-200 text-slate-800",
   };
 
@@ -580,7 +583,7 @@ function RegisteredUsers({
       {editing && (
         <EditUserModal
           row={editing}
-          allowedRoles={isOwner ? ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor"] : ["admin", "buyer", "solicitante", "aprovador", "auditor"]}
+          allowedRoles={isOwner ? ["owner", "admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"] : ["admin", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); reload(); onChanged?.(); }}
         />
@@ -625,7 +628,7 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
   const updateRoleFn = useServerFn(updateUserRole);
   const updateEmailFn = useServerFn(updateUserEmail);
 
-  const roleLabel: Record<string, string> = { owner: "Proprietário", admin: "Administrador", buyer: "Comprador", solicitante: "Solicitante", aprovador: "Aprovador", auditor: "Auditor" };
+  const roleLabel: Record<string, string> = { owner: "Proprietário", admin: "Administrador", buyer: "Comprador", solicitante: "Solicitante", aprovador: "Aprovador", auditor: "Auditor", comprador_setorial: "Comprador Setorial" };
 
   // Carrega configuração existente do Aprovador
   useEffect(() => {

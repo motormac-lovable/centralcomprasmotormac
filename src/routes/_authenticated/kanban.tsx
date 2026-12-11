@@ -49,6 +49,7 @@ import { useLotFamily } from "@/lib/use-lot-family";
 import { criarLoteCotacao, enviarLoteAprovacao, descartarLoteCotacao } from "@/lib/quotation-lots.functions";
 import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
 import { LotSupplierPrices } from "@/components/LotSupplierPrices";
+import { cardVisivelKanban, isCardSetorial } from "@/lib/sectoral";
 
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
@@ -68,9 +69,12 @@ export const Route = createFileRoute("/_authenticated/kanban")({
 const iconFor = { compras: Package, contratos: FileSignature, frete: Truck, materiais: Package } as const;
 
 function KanbanPage() {
-  const { isBuyer, isAuditor, isApprover, isOwner, isAdmin, loading } = useAuth();
+  const { isBuyer, isAuditor, isApprover, isOwner, isAdmin, isSectoralBuyer, user, loading } = useAuth();
+  // Comprador Setorial sem papel oficial: vê e conduz apenas os próprios cards setoriais.
+  const somenteSetorial = isSectoralBuyer && !isBuyer && !isAdmin && !isOwner && !isAuditor;
+  const [incluirSetoriais, setIncluirSetoriais] = useState(false);
   // Aprovador é somente-leitura no Kanban: suas ações ficam na tela de Aprovações.
-  const canMoveCards = !isAuditor && !isApprover && (isBuyer || isAdmin || isOwner);
+  const canMoveCards = somenteSetorial || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner));
   const notifyApprovers = useServerFn(notifyApproversPending);
   const notifyRejected = useServerFn(notifyRequestRejected);
   const [cards, setCards] = useState<Card[]>([]);
@@ -450,6 +454,12 @@ function KanbanPage() {
               </button>
             )}
           </div>
+          {!somenteSetorial && (
+            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground px-1 cursor-pointer">
+              <Checkbox checked={incluirSetoriais} onCheckedChange={(v) => setIncluirSetoriais(v === true)} aria-label="Incluir Compras Setoriais" />
+              Incluir Compras Setoriais (Todas as Compras)
+            </label>
+          )}
           {(globalQuery || dateFrom || dateTo) && (
             <p className="text-[11px] text-muted-foreground px-1">
               {globalQuery && <>Texto: “{globalQuery}”</>}
@@ -469,7 +479,7 @@ function KanbanPage() {
                 label={col.label}
                 tone={col.tone}
                 bg={col.bg}
-                allCards={cards.filter((c) => c.status === col.id && !(lotInfo(c.data) && c.status === "em_cotacao"))}
+                allCards={cards.filter((c) => cardVisivelKanban(c, { somenteSetorial, userId: user?.id ?? null, incluirSetoriais }) && c.status === col.id && !(lotInfo(c.data) && c.status === "em_cotacao"))}
                 query={columnQueries[col.id]}
                 onQueryChange={(q) => setColumnQueries((prev) => ({ ...prev, [col.id]: q }))}
                 onOpen={setOpen}
@@ -574,8 +584,8 @@ function Column({
 }
 
 function DraggableCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
-  const { isAuditor, isApprover, isBuyer, isAdmin, isOwner } = useAuth();
-  const canDrag = !isAuditor && !isApprover && (isBuyer || isAdmin || isOwner) && !splitParent(card.data) && !lotInfo(card.data);
+  const { isAuditor, isApprover, isBuyer, isAdmin, isOwner, isSectoralBuyer } = useAuth();
+  const canDrag = (isSectoralBuyer && isCardSetorial(card.data) || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner))) && !splitParent(card.data) && !lotInfo(card.data);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id, disabled: !canDrag });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [bidOpen, setBidOpen] = useState(false);
@@ -726,6 +736,7 @@ function CardView({ card, dragging = false, footerSlot }: { card: Card; dragging
       <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5">
         <Icon className="h-3.5 w-3.5" />
         <span className="font-medium uppercase tracking-wider">{KIND_LABEL[card.kind]}</span>
+        {isCardSetorial(card.data) && <span className="rounded bg-violet-100 text-violet-800 px-1.5 py-0.5 text-[9px] font-bold tracking-wider">SETORIAL</span>}
       </div>
       <h4 className="text-sm font-semibold leading-snug line-clamp-2">{card.title}</h4>
       {card.summary && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{card.summary}</p>}
@@ -1121,10 +1132,10 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
     ? (rawData.volumesList as Array<Record<string, string>>)
     : [];
   const entries = Object.entries(rawData).filter(([k]) => !hiddenKeys.has(k) && !CAMPOS_OCULTOS_EXIBICAO.has(k));
-  const { fullName, user, isApprover, isOwner, isAdmin, isAuditor, isBuyer } = useAuth();
+  const { fullName, user, isApprover, isOwner, isAdmin, isAuditor, isBuyer, isSectoralBuyer } = useAuth();
   // Governança de perfis: o Aprovador NÃO decide nem escreve pelo Kanban.
   // Suas ações (justificativa + aprovar/rejeitar) são exclusivas da tela de Aprovações.
-  const canWriteKanban = !isAuditor && !isApprover && (isBuyer || isAdmin || isOwner);
+  const canWriteKanban = (isSectoralBuyer && isCardSetorial(card.data) && card.requester_id === user?.id) || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner));
   const canDecide = (isOwner || isAdmin) && !isAuditor;
   // Lock de governança: após avançar para Aprovação, o card fica somente-leitura
   // até que seja movido de volta para "Solicitações abertas" ou "Em cotação".

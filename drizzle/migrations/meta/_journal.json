@@ -113,6 +113,20 @@
       "when": 1796744117671,
       "tag": "0015_quotation_lot_independent_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796996867801,
+      "tag": "0016_add_comprador_setorial_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796996934650,
+      "tag": "0017_sectoral_buyer_flow",
+      "breakpoints": true
     }
   ]
 }

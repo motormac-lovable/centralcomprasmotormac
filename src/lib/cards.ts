@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { getDataProvider } from "@/services/data/provider";
 import type { SolicitacaoCreateDTO } from "@/services/data/types";
+import { loadSectoralFlags, rotaSetorial } from "@/lib/sectoral";
 import { getCompradoraByCodigo, MATERIAL_BUYERS } from "@/lib/apollo-buyers";
 import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { isCentroCustoValido } from "@/lib/centros-de-custo";
@@ -82,14 +83,32 @@ export async function createCard(input: {
   }
   // Regra de atribuição inicial do Comprador conforme a origem do formulário.
   let buyer_name: string | null = null;
-  let buyer_source: "materiais_apollo" | "rodizio_contratos" | null = null;
+  let buyer_source: "materiais_apollo" | "rodizio_contratos" | "setorial" | null = null;
+  let assigned_to: string | null = null;
 
   if (input.kind === "materiais") {
     await loadMaterialBuyerOverrides().catch(() => undefined);
     const itens = Array.isArray((input.data as { itens?: unknown }).itens)
       ? ((input.data as { itens: Array<{ codigo?: string }> }).itens)
       : [];
-    for (const it of itens) {
+    // Compra Setorial: o próprio Comprador Setorial conduz quando todos os itens estão autorizados.
+    const { data: s } = await supabase.auth.getSession();
+    const uid = s?.session?.user?.id;
+    if (uid) {
+      const { data: rs } = await supabase.from("user_roles").select("role").eq("user_id", uid);
+      const setorial = (rs ?? []).some((r) => r.role === "comprador_setorial");
+      if (setorial) {
+        const autorizados = await loadSectoralFlags().catch(() => new Set<string>());
+        if (rotaSetorial(true, itens.map((i) => i?.codigo), autorizados)) {
+          const { data: prof } = await supabase.from("profiles").select("full_name,email").eq("id", uid).maybeSingle();
+          buyer_name = prof?.full_name || prof?.email || s?.session?.user?.email || "Comprador Setorial";
+          buyer_source = "setorial";
+          input.data = { ...input.data, tipo_fluxo: "setorial" };
+          assigned_to = uid;
+        }
+      }
+    }
+    if (!buyer_name) for (const it of itens) {
       const b = getCompradoraByCodigo(it?.codigo);
       if (b) { buyer_name = b; buyer_source = "materiais_apollo"; break; }
     }
@@ -112,7 +131,9 @@ export async function createCard(input: {
     initialObs.push({
       at,
       author: "Sistema",
-      text: buyer_source === "rodizio_contratos"
+      text: buyer_source === "setorial"
+        ? `👤 Compra Setorial atribuída automaticamente ao solicitante ${buyer_name} (todos os materiais autorizados).`
+        : buyer_source === "rodizio_contratos"
         ? `👤 Campo Comprador atribuído automaticamente a ${buyer_name} pelo revezamento cíclico de contratos.`
         : `👤 Campo Comprador atribuído automaticamente a ${buyer_name} conforme mapeamento da base "Listas Materiais Apollo".`,
     });
@@ -131,6 +152,7 @@ export async function createCard(input: {
     buyer_name,
     buyer_assigned_at: buyer_name ? new Date().toISOString() : null,
     requester_id,
+    ...(assigned_to ? { assigned_to } : {}),
   };
   if (initialObs.length) insertPayload.observations = initialObs as never;
 
