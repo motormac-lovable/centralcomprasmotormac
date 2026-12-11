@@ -31,6 +31,5 @@
 - Keep the Kanban visual period default in browser-safe kanban-period.ts, separate from the production data cutoff, so changing the initial filter never changes stored data or access rules.
 - New-request forms are disabled per hostname via browser-safe src/lib/request-host.ts (Hub, FormShell, createCard); only the public Lovable host is listed so the internal compras.motormac.local install and Kanban/approvals stay fully active.
 - Material→buyer reassignment lives in public.material_buyer_overrides (admin/owner write) and material_buyer_suggestions (buyers propose, admin approves); getCompradoraByCodigo consults overrides loaded via material-buyers.ts before the Apollo sheet, so the spreadsheet stays the untouched default.
-- Lots reuse cards and approval RPC to preserve rules.
 - Compra Setorial: sectoral_material_flags + src/lib/sectoral.ts, enforced by validate_sectoral_flow trigger; never touches approvals.
-- Supplier quote freight lives in Supplier.frete (src/lib/supplier-freight.ts) and is already included in Supplier.valor, so approvals, ceilings, PO and Pipefy keep reading one total.
+- Quote freight: Supplier.frete, already inside Supplier.valor (supplier-freight.ts), so one total feeds everything.
