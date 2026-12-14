@@ -23,7 +23,7 @@
 - Purchase orders (PC numbers, PDF, supplier e-mail) live in purchase-order-number.ts, filiais-fiscais.ts, purchase-order-pdf.ts (browser-safe) and purchase-order.server.ts; they write only kanban_cards.data.pedido_compra plus a history note, never status/approvals, and skip Contratos so Kanban rules stay intact.
 - Approved quotations go directly to generated orders through the existing approval RPC; approval.functions.ts awaits existing purchase-order issuance, while a database compatibility trigger redirects the retired approved-quotations status without changing approval authority. Keep this database change in versioned migrations so internal installations receive it too; patch only the RPC destination, never replace its authorization logic.
 - Payment block lives inside the green invoice section (NF → XML → condição); the boleto upload renders only for Boleto via a render slot, "parcelado" is an optional flag (legacy "Parcelado" still read), and Pix goes to Pipefy as Depósito + Código Pix with the payee in observations because the form has no Pix option.
-- Browser identifiers and clipboard actions use browser-compat.ts on internal HTTP origins; realtime instance names use React useId, avoiding HTTPS-only APIs without weakening identifier entropy.
+- Internal HTTP origins: browser-compat.ts for ids/clipboard; realtime names via useId.
 - Rateio (Compras, Materiais, Frete; never Contratos) lives in browser-safe src/lib/rateio.ts: flag + document in kanban_cards.data (tem_rateio, rateio_arquivo, also listed in files); when valid it replaces the Centro de Custo requirement in the form, createCard guard and Pipefy payload (tipo_de_lan_amento "Rateio" + planilha_rateio upload), never touching status, approvals or transitions.
 - Contract-only directorial actions use contract_director_action through contratos.functions.ts, with row locks and verified caller authority; keep subtype rules in contratos.ts and reuse existing attachment controls to preserve all other categories and download rules.
 - Run unit tests with vitest.config.ts without the Start RPC transform so mocked server handlers are exercised directly instead of generated transport stubs.
@@ -35,4 +35,4 @@
 - Supplier.frete is inside Supplier.valor (supplier-freight.ts).
 - Lots reuse cards and approval RPC to preserve rules.
 - comprador_setorial counts as buyer in has_role and isBuyer; only material group differs.
-- Requester history window (30 days) lives in browser-safe history-window.ts; applied only to the requester branch so approver/buyer/owner scopes keep full history.
+- Requester-only 30-day history window: history-window.ts.
