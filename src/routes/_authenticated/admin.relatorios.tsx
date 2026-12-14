@@ -51,8 +51,8 @@ function cardDept(c: CardRow): string {
 }
 
 function RelatoriosPage() {
-  const { isAdmin, isBuyer, isAuditor } = useAuth();
-  const canView = isAdmin || isBuyer || isAuditor;
+  const { isAdmin, isBuyer, isAuditor, isSectoralOnly } = useAuth();
+  const canView = (isAdmin || isBuyer || isAuditor) && !isSectoralOnly;
 
   const [rows, setRows] = useState<CardRow[]>([]);
   const [loading, setLoading] = useState(true);

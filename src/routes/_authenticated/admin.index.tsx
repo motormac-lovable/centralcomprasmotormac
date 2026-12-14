@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 });
 
 function AdminPage() {
-  const { isAdmin, isOwner, isAuditor, isBuyer, user } = useAuth();
+  const { isAdmin, isOwner, isAuditor, isBuyer, isSectoralOnly, user } = useAuth();
   const [apps, setApps] = useState<App[]>([]);
 
   const reload = () => supabase.from("buyer_applications").select("*").order("created_at", { ascending: false })
@@ -47,7 +47,7 @@ function AdminPage() {
   // Auditor (sem Admin): acesso parcial — Gestão de Solicitantes com EXCLUSÃO apenas.
   // Auditor tem prioridade: mesmo que também tenha o perfil Comprador, a visão de auditoria (somente leitura, todos os usuários) prevalece.
   const auditorOnly = !isAdmin && isAuditor;
-  const buyerOnly = !isAdmin && isBuyer && !isAuditor;
+  const buyerOnly = !isAdmin && isBuyer && !isAuditor && !isSectoralOnly;
 
   if (!isAdmin && !buyerOnly && !auditorOnly) {
     return (

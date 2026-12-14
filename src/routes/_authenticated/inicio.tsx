@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { Trello, BarChart3, ArrowRight, LayoutGrid } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -18,7 +18,8 @@ export const Route = createFileRoute("/_authenticated/inicio")({
 });
 
 function InicioPage() {
-  const { fullName } = useAuth();
+  const { fullName, isSectoralOnly } = useAuth();
+  if (isSectoralOnly) return <Navigate to="/" replace />;
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10">

@@ -15,6 +15,8 @@ interface AuthState {
   isApprover: boolean;
   isAuditor: boolean;
   isSectoralBuyer: boolean;
+  /** Comprador Setorial sem papel oficial (comprador, admin, auditor). */
+  isSectoralOnly: boolean;
   isActive: boolean;
   approverDepartments: string[];
   approverCeiling: number;
@@ -35,6 +37,7 @@ const Ctx = createContext<AuthState>({
   isApprover: false,
   isAuditor: false,
   isSectoralBuyer: false,
+  isSectoralOnly: false,
   isActive: true,
   approverDepartments: [],
   approverCeiling: 0,
@@ -174,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isBuyer = isAdmin || roles.includes("buyer") || roles.includes("comprador_setorial");
   const isAuditor = roles.includes("auditor");
   const isSectoralBuyer = roles.includes("comprador_setorial");
+  const isSectoralOnly = isSectoralBuyer && !isAdmin && !isAuditor && !roles.includes("buyer");
   const hasAnyRole = isOwner || isAdmin || isBuyer || isSolicitante || isApprover || isAuditor || isSectoralBuyer;
   const value: AuthState = {
     user: session?.user ?? null,
@@ -191,6 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isApprover,
     isAuditor,
     isSectoralBuyer,
+    isSectoralOnly,
     isActive: isOwner ? true : isActive,
     approverDepartments,
     approverCeiling,

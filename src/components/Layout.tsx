@@ -30,7 +30,7 @@ const APPROVER_PATHS: string[] = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { user, loading, isOwner, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, isSectoralBuyer, fullName } = useAuth();
+  const { user, loading, isOwner, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, isSectoralBuyer, isSectoralOnly, fullName } = useAuth();
   const navigate = useNavigate();
   const { minhasCount, aprovacoesCount, adminCount, historicoCount, mensagensCount } = useNavBadges();
   useToastNotifications();
@@ -115,10 +115,10 @@ export function Layout({ children }: { children: ReactNode }) {
             {/* Visão completa do Comprador / Auditor (Auditor em somente leitura) */}
             {showBuyerLinks && (
               <>
-                {!isAuditor && (
+                {!isAuditor && !isSectoralOnly && (
                   <NavLink to="/inicio" active={pathname.startsWith("/inicio")} icon={<LayoutGrid className="h-4 w-4" />}>Início</NavLink>
                 )}
-                <NavLink to="/dashboard" active={pathname.startsWith("/dashboard")} icon={<BarChart3 className="h-4 w-4" />}>Dashboard</NavLink>
+                {!isSectoralOnly && <NavLink to="/dashboard" active={pathname.startsWith("/dashboard")} icon={<BarChart3 className="h-4 w-4" />}>Dashboard</NavLink>}
                 <NavLink to="/kanban" active={pathname.startsWith("/kanban")} icon={<Trello className="h-4 w-4" />}>Kanban</NavLink>
                 <NavLink to="/protocolo" active={pathname.startsWith("/protocolo")} icon={<FileCheck2 className="h-4 w-4" />}>Protocolo</NavLink>
                 <NavLink to="/historico" active={pathname.startsWith("/historico")} icon={<History className="h-4 w-4" />} badge={historicoCount}>Histórico</NavLink>
@@ -129,7 +129,7 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
             {/* Admin: Proprietário/Administrador com poder total; Comprador com Gestão de Solicitantes;
                 Auditor com Gestão de Solicitantes (apenas exclusão). */}
-            {(isAdmin || isBuyer || isAuditor) && (
+            {(isAdmin || isBuyer || isAuditor) && !isSectoralOnly && (
               <NavLink to="/admin" active={pathname.startsWith("/admin")} icon={<ShieldCheck className="h-4 w-4" />} badge={isAdmin ? adminCount : 0}>Admin</NavLink>
             )}
             {isOwner && (

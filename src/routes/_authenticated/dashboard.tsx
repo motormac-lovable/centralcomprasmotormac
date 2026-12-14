@@ -53,7 +53,7 @@ function brl(n: number) {
 }
 
 function DashboardPage() {
-  const { isBuyer } = useAuth();
+  const { isBuyer, isSectoralOnly } = useAuth();
   const [cards, setCards] = useState<Card[]>([]);
   const [fKind, setFKind] = useState<string>(ALL);
   const [fUnidade, setFUnidade] = useState<string>(ALL);
@@ -84,7 +84,7 @@ function DashboardPage() {
     [cards, fKind, fUnidade, fEmpresa],
   );
 
-  if (!isBuyer) {
+  if (!isBuyer || isSectoralOnly) {
     return (
       <div className="mx-auto max-w-2xl px-6 py-16 text-center">
         <AlertCircle className="h-10 w-10 mx-auto text-muted-foreground" />
