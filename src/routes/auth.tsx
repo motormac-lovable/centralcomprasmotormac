@@ -49,15 +49,15 @@ const isStrongPassword = (p: string) => {
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { user, loading, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor } = useAuth();
+  const { user, loading, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, isSectoralBuyer } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
 
   useEffect(() => {
     if (loading || !user) return;
-    const hasAnyRole = isAdmin || isBuyer || isApprover || isAuditor || isSolicitante;
-    if (hasAnyRole) navigate({ to: "/" });
+    const hasAnyRole = isAdmin || isBuyer || isApprover || isAuditor || isSolicitante || isSectoralBuyer;
+    if (hasAnyRole) navigate({ to: isSectoralBuyer && !isAdmin && !isBuyer && !isApprover && !isAuditor && !isSolicitante ? "/kanban" : "/" });
     else navigate({ to: "/pending" });
-  }, [user, loading, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, navigate]);
+  }, [user, loading, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, isSectoralBuyer, navigate]);
 
 
   return (
@@ -141,7 +141,7 @@ function SignInForm() {
     }
 
     setBusy(false);
-    let admin = false, buyer = false, solicitante = false, approver = false, auditor = false;
+    let admin = false, buyer = false, solicitante = false, approver = false, auditor = false, setorial = false;
     if (uid) {
       const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", uid);
       owner = owner || (roles ?? []).some((r) => r.role === "owner");
@@ -150,6 +150,7 @@ function SignInForm() {
       solicitante = (roles ?? []).some((r) => r.role === "solicitante");
       approver = (roles ?? []).some((r) => r.role === "aprovador");
       auditor = (roles ?? []).some((r) => r.role === "auditor");
+      setorial = (roles ?? []).some((r) => (r.role as string) === "comprador_setorial");
     }
     // Notificação de boas-vindas: EXATAMENTE o perfil logado.
     // Se o usuário acumular mais de um papel, não emitimos toast (evita rótulo errado).
@@ -160,6 +161,7 @@ function SignInForm() {
     if (buyer) matched.push("Comprador");
     if (approver) matched.push("Aprovador");
     if (solicitante) matched.push("Solicitante");
+    if (setorial) matched.push("Comprador Setorial");
 
     const hasAny = matched.length > 0;
     if (hasAny) {
@@ -168,7 +170,7 @@ function SignInForm() {
       } else {
         sessionStorage.removeItem("welcomeProfile");
       }
-      navigate({ to: "/" });
+      navigate({ to: matched.length === 1 && setorial ? "/kanban" : "/" });
     } else {
       toast.info("Seu cadastro ainda está aguardando aprovação do proprietário.");
       navigate({ to: "/pending" });

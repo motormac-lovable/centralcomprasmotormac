@@ -18,7 +18,7 @@ export const Route = createFileRoute("/pending")({
 
 function PendingPage() {
   const navigate = useNavigate();
-  const { user, loading, isBuyer, isAdmin, isSolicitante, isApprover, isAuditor, isActive } = useAuth();
+  const { user, loading, isBuyer, isAdmin, isSolicitante, isApprover, isAuditor, isSectoralBuyer, isActive } = useAuth();
 
   useEffect(() => {
     if (loading) return;
@@ -29,7 +29,8 @@ function PendingPage() {
     else if (isApprover) navigate({ to: "/aprovacoes" });
     else if (isAuditor) navigate({ to: "/dashboard" });
     else if (isSolicitante) navigate({ to: "/" });
-  }, [user, loading, isBuyer, isAdmin, isSolicitante, isApprover, isAuditor, isActive, navigate]);
+    else if (isSectoralBuyer) navigate({ to: "/kanban" });
+  }, [user, loading, isBuyer, isAdmin, isSolicitante, isApprover, isAuditor, isSectoralBuyer, isActive, navigate]);
 
 
   const signOut = async () => {
