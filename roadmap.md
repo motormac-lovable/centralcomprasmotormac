@@ -26,4 +26,4 @@
 - [x] Corrigir exclusão na lista de usuários: remoção imediata, filtro de excluídos e proteção contra respostas antigas; restauração em falhas conferida na tela com usuário simulado. Nove testes passaram; nenhuma conta real excluída.
 - [ ] Conferir a exclusão no compras.motormac.local — depende da atualização pela equipe responsável e de acesso ao ambiente interno; as permissões e a exclusão no servidor não foram alteradas.
 
-- [ ] Remover Marketaux, compartilhar notícias RSS e conferir indicadores e tela de Notícias.
+- [x] Remover Marketaux e sua chave, compartilhar notícias RSS e conferir tela de Notícias: oito manchetes reais no navegador; 145 testes passaram. Indicadores sem leitura real ficam indisponíveis, sem valores fixos.
