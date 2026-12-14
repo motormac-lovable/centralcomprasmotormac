@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Newspaper, ArrowLeft, TrendingUp, ExternalLink, Circle, Loader2 } from "lucide-react";
-import { getMarketTicker, type MarketTicker } from "@/lib/market-ticker.functions";
 import { AgroIndicadoresStrip } from "@/components/AgroIndicadoresStrip";
 import { getAgroNews, type AgroNewsPayload } from "@/lib/agro-news.functions";
 
@@ -10,11 +9,11 @@ export const Route = createFileRoute("/noticias")({
   head: () => ({
     meta: [
       { title: "Notícias de Economia — Motormac" },
-      { name: "description", content: "Feed de notícias econômicas em tempo real, atualizado a cada 18 minutos via Marketaux." },
+      { name: "description", content: "Notícias econômicas via Google Notícias e Bing RSS, com indicadores do Banco Central." },
       { property: "og:title", content: "Notícias de Economia — Motormac" },
       { name: "twitter:title", content: "Notícias de Economia — Motormac" },
-      { property: "og:description", content: "Feed de notícias econômicas em tempo real, atualizado a cada 18 minutos." },
-      { name: "twitter:description", content: "Feed de notícias econômicas em tempo real, atualizado a cada 18 minutos." },
+      { property: "og:description", content: "Notícias econômicas via RSS, atualizadas periodicamente, e indicadores oficiais." },
+      { name: "twitter:description", content: "Notícias econômicas via RSS, atualizadas periodicamente, e indicadores oficiais." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -31,19 +30,8 @@ function formatDate(iso: string) {
 }
 
 function Noticias() {
-  const fetchTicker = useServerFn(getMarketTicker);
-  const { data, isLoading, isError } = useQuery<MarketTicker>({
-    queryKey: ["market-ticker"],
-    queryFn: () => fetchTicker(),
-    staleTime: 60 * 1000,
-    refetchInterval: 18 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-  const news = (data?.news ?? []).slice(0, 8);
-
   const fetchAgroNews = useServerFn(getAgroNews);
-  const { data: agro, isLoading: agroLoading } = useQuery<AgroNewsPayload>({
+  const { data: agro, isLoading: agroLoading, isError } = useQuery<AgroNewsPayload>({
     queryKey: ["agro-news"],
     queryFn: () => fetchAgroNews(),
     staleTime: 60 * 1000,
@@ -78,10 +66,10 @@ function Noticias() {
           <p className="mt-2 text-muted-foreground text-sm sm:text-base max-w-2xl">
             Principais manchetes do mercado financeiro e do setor, atualizadas automaticamente.
           </p>
-          {data?.fetched_at && (
+          {agro?.fetched_at && (
             <div className="mt-3 inline-flex items-center gap-2 text-xs text-muted-foreground">
               <Circle className="h-2 w-2 fill-emerald-500 text-emerald-500 animate-pulse" />
-              Em tempo real • Última atualização: {formatDate(data.fetched_at)}
+              Notícias consultadas em {formatDate(agro.fetched_at)}
             </div>
           )}
         </div>
@@ -90,6 +78,7 @@ function Noticias() {
         </div>
       </div>
 
+      <p className="mt-3 text-xs text-muted-foreground">Notícias: Google Notícias e Bing RSS • Taxa Selic: Banco Central do Brasil</p>
       <AgroIndicadoresStrip />
 
       <section className="mt-6">
@@ -106,11 +95,11 @@ function Noticias() {
         {agroLoading ? (
           <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Buscando notícias dos indicadores...
+            Buscando notícias no Google Notícias e Bing...
           </div>
         ) : agroItems.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed bg-card p-5 text-center text-sm text-muted-foreground">
-            Nenhuma notícia relacionada aos indicadores no momento.
+            Nenhuma notícia disponível no momento. As fontes serão consultadas novamente na próxima atualização.
           </div>
         ) : (
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
@@ -141,61 +130,13 @@ function Noticias() {
         )}
       </section>
 
-      {isLoading && (
-        <div className="mt-12 flex items-center justify-center text-muted-foreground gap-2">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          Carregando notícias...
-        </div>
-      )}
-
       {isError && (
         <div className="mt-8 rounded-2xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">
           Não foi possível carregar as notícias no momento. Tente novamente em alguns instantes.
         </div>
       )}
 
-      {!isLoading && !isError && news.length === 0 && (
-        <div className="mt-8 rounded-2xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">
-          Nenhuma manchete disponível no momento. As notícias voltarão na próxima atualização automática.
-        </div>
-      )}
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {news.map((n) => (
-          <a
-            key={n.uuid}
-            href={n.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            <div className="flex items-start justify-between gap-3">
-              {n.tag && (
-                <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-medium text-accent-foreground">
-                  {n.tag}
-                </span>
-              )}
-              <span className="text-[10px] text-muted-foreground text-right">
-                {n.source}
-                <br />
-                {formatDate(n.published_at)}
-              </span>
-            </div>
-            <h3 className="mt-3 text-base font-semibold leading-snug group-hover:text-primary transition-colors">
-              {n.title}
-            </h3>
-            {n.description && (
-              <p className="mt-2 text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                {n.description}
-              </p>
-            )}
-            <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
-              Ler notícia completa
-              <ExternalLink className="h-3 w-3" />
-            </span>
-          </a>
-        ))}
-      </div>
     </div>
   );
 }

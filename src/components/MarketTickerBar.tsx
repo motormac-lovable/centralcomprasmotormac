@@ -97,7 +97,7 @@ export function MarketTickerBar() {
         {data?.fetched_at && (
           <div className="shrink-0 inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
             <Circle className="h-2 w-2 fill-emerald-500 text-emerald-500 animate-pulse" />
-            <span className="hidden md:inline">Em tempo real • Atualizado {relativeMinutes(data.fetched_at, now)}</span>
+            <span className="hidden md:inline">Última consulta {relativeMinutes(data.fetched_at, now)}</span>
             <span className="md:hidden">{relativeMinutes(data.fetched_at, now)}</span>
           </div>
         )}

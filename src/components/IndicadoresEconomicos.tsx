@@ -18,9 +18,9 @@ type Indicador = {
 };
 
 const FALLBACK: Record<Chave, string> = {
-  dolar: "USD R$ 5,11",
-  ipca: "4,64%",
-  igpm: "3,16%",
+  dolar: "Indisponível",
+  ipca: "Indisponível",
+  igpm: "Indisponível",
 };
 
 const CACHE_KEY = "motormac_indicadores_bcb_v2";
@@ -294,7 +294,7 @@ export function IndicadoresEconomicos() {
       </div>
 
       <p className="text-center text-[10px] text-muted-foreground mt-3">
-        Indicadores atualizados em tempo real via Banco Central do Brasil
+        Indicadores consultados no Banco Central do Brasil; valores indisponíveis não são estimados
       </p>
     </section>
   );

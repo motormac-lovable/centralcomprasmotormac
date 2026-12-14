@@ -25,3 +25,5 @@
 - [x] Autorizar o Desenvolvedor (Proprietário) a aprovar e rejeitar somente Contrato novo sem documento físico e Retificação de saldo de contrato — aprovação, rejeição com justificativa, histórico e bloqueio de Aditivo testados na tela com usuário temporário; pedido real 12202672 preservado. Administradores e demais categorias inalterados.
 - [x] Corrigir exclusão na lista de usuários: remoção imediata, filtro de excluídos e proteção contra respostas antigas; restauração em falhas conferida na tela com usuário simulado. Nove testes passaram; nenhuma conta real excluída.
 - [ ] Conferir a exclusão no compras.motormac.local — depende da atualização pela equipe responsável e de acesso ao ambiente interno; as permissões e a exclusão no servidor não foram alteradas.
+
+- [ ] Remover Marketaux, compartilhar notícias RSS e conferir indicadores e tela de Notícias.
