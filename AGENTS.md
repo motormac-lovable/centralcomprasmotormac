@@ -35,3 +35,4 @@
 - Supplier.frete is inside Supplier.valor (supplier-freight.ts).
 - Lots reuse cards and approval RPC to preserve rules.
 - comprador_setorial counts as buyer in has_role and isBuyer; only material group differs.
+- Requester history window (30 days) lives in browser-safe history-window.ts; applied only to the requester branch so approver/buyer/owner scopes keep full history.

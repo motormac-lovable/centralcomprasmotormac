@@ -1,3 +1,4 @@
+import { inicioHistoricoSolicitante } from "@/lib/history-window";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileSignature, Package, Truck, Inbox, Trello, ClipboardList, Search, Paperclip, Loader2 } from "lucide-react";
@@ -233,7 +234,8 @@ function HistoricoPage() {
       // ao Kanban) e também casa por e-mail para cobrir cards antigos sem
       // requester_id — resolve o bug de sincronização mobile.
       const emailFilter = user.email ? `,requester_email.ilike.${user.email}` : "";
-      q = q.or(`requester_id.eq.${user.id}${emailFilter}`);
+      q = q.or(`requester_id.eq.${user.id}${emailFilter}`)
+        .gte("created_at", inicioHistoricoSolicitante(DATA_DE_CORTE_PRODUCAO_ISO));
     }
 
     const { data } = await q;
@@ -280,7 +282,7 @@ function HistoricoPage() {
               ? "Todas as solicitações emitidas no sistema — atualizado em tempo real."
               : approverScope
               ? `Solicitações dos departamentos sob sua alçada${approverDepartments.length ? ` (${approverDepartments.join(", ")})` : ""} — atualizado em tempo real.`
-              : "Suas solicitações emitidas e o status atual no Kanban (atualizado em tempo real)."}
+              : "Suas solicitações dos últimos 30 dias e o status atual no Kanban (atualizado em tempo real)."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

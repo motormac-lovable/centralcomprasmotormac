@@ -1,3 +1,4 @@
+import { inicioHistoricoSolicitante } from "@/lib/history-window";
 import { Link } from "@tanstack/react-router";
 import { Fragment as FragmentRow, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, Inbox, RefreshCw, Search, Paperclip, Loader2, Eye, MessageSquare } from "lucide-react";
@@ -229,7 +230,8 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
       // verdade do Kanban) e também por e-mail para cobrir cards antigos e
       // envios via mobile em que o e-mail digitado difere do e-mail de login.
       const emailFilter = user.email ? `,requester_email.ilike.${user.email}` : "";
-      q = q.or(`requester_id.eq.${user.id}${emailFilter}`);
+      q = q.or(`requester_id.eq.${user.id}${emailFilter}`)
+        .gte("created_at", inicioHistoricoSolicitante(DATA_DE_CORTE_PRODUCAO_ISO));
     }
 
     const { data } = await q;
@@ -300,7 +302,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
               ? "Todas as solicitações emitidas no sistema — atualizado em tempo real."
               : approverScope
               ? `Solicitações dos departamentos sob sua alçada${approverDepartments.length ? ` (${approverDepartments.join(", ")})` : ""} — atualizado em tempo real.`
-              : "Acompanhamento em tempo real do status no fluxo de compras."}
+              : "Suas solicitações dos últimos 30 dias — acompanhamento em tempo real do status no fluxo de compras."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
