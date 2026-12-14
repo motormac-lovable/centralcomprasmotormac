@@ -222,6 +222,9 @@ export const updateUserEmail = createServerFn({ method: "POST" })
     z.object({
       user_id: z.string().uuid(),
       email: z.string().trim().toLowerCase().email("E-mail inválido"),
+      full_name: z.string().trim().min(1, "Informe o nome.").max(200).optional(),
+      cpf: z.string().trim().max(30).optional(),
+      phone: z.string().trim().max(30).optional(),
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
@@ -233,7 +236,10 @@ export const updateUserEmail = createServerFn({ method: "POST" })
     const actor = await getActorInfo(supabaseAdmin, userId);
     const callerIsOwner = actor.emailIsOwner || (callerRoles ?? []).some((r: any) => r.role === "owner");
     const callerIsAdmin = callerIsOwner || (callerRoles ?? []).some((r: any) => r.role === "admin");
-    if (!callerIsAdmin) throw new Response("Forbidden", { status: 403 });
+    // Dados cadastrais (nome, e-mail, CPF, telefone): Comprador oficial,
+    // Administrador e Proprietário. Comprador Setorial NÃO entra (papel "buyer" literal).
+    const callerIsBuyer = (callerRoles ?? []).some((r: any) => r.role === "buyer");
+    if (!callerIsAdmin && !callerIsBuyer) throw new Response("Forbidden", { status: 403 });
 
     // Alvo
     const { data: targetRoles } = await supabaseAdmin
@@ -244,9 +250,7 @@ export const updateUserEmail = createServerFn({ method: "POST" })
       (targetRoles ?? []).some((r: any) => r.role === "owner") ||
       (!!targetProfile?.email && OWNER_EMAILS.includes(targetProfile.email.toLowerCase()));
     const targetIsAdmin = (targetRoles ?? []).some((r: any) => r.role === "admin");
-    if (!callerIsOwner && (targetIsOwner || targetIsAdmin)) {
-      throw new Response("Somente o Proprietário pode alterar o e-mail de Administradores.", { status: 403 });
-    }
+    void targetIsAdmin;
     if (!canManageProtectedUser(targetProfile?.email, callerIsOwner)) {
       throw new Response(PROTECTED_MSG, { status: 403 });
     }
@@ -277,14 +281,30 @@ export const updateUserEmail = createServerFn({ method: "POST" })
     //    forçado para o usuário-alvo relogar com a credencial nova.
     const profileEmailMatched = (targetProfile?.email ?? "").toLowerCase() === targetEmail;
     const anyChange = authNeedsUpdate || !profileEmailMatched;
+    const cadastro: Record<string, string> = {};
+    if (data.full_name !== undefined) cadastro.full_name = data.full_name;
+    if (data.cpf !== undefined) cadastro.cpf = data.cpf;
+    if (data.phone !== undefined) cadastro.phone = data.phone;
     const profileUpdate = anyChange
-      ? { email: targetEmail, force_logout_at: new Date().toISOString() }
-      : { email: targetEmail };
+      ? { ...cadastro, email: targetEmail, force_logout_at: new Date().toISOString() }
+      : { ...cadastro, email: targetEmail };
     const { error: profErr } = await supabaseAdmin
       .from("profiles")
       .update(profileUpdate)
       .eq("id", data.user_id);
     if (profErr) throw new Response(profErr.message, { status: 500 });
+
+    if (Object.keys(cadastro).length > 0) {
+      await supabaseAdmin.from("user_audit_log").insert({
+        target_user_id: data.user_id,
+        target_user_name: cadastro.full_name ?? null,
+        target_user_email: targetEmail,
+        actor_user_id: userId,
+        actor_user_name: actor.name,
+        action: "dados_cadastrais_atualizados",
+        details: cadastro,
+      });
+    }
 
     // 3) Auditoria — apenas quando algo mudou.
     if (anyChange) {

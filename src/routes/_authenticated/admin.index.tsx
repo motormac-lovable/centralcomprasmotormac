@@ -496,7 +496,7 @@ function RegisteredUsers({
                 const canManage = !owner && !isSelf && !adminBlocked;
                 const canDelete = canManage && (auditorOnly ? u.roles.includes("solicitante") && !u.roles.some((r) => r !== "solicitante") : !buyerOnly);
                 const canToggle = canManage && !auditorOnly;
-                const canEdit = !auditorOnly && !buyerOnly && !owner && !adminBlocked;
+                const canEdit = !auditorOnly && !owner && !protectedBlocked;
                 const active = u.is_active ?? true;
                 const blockedTitle = owner
                   ? "Proprietários são intocáveis"
@@ -618,6 +618,7 @@ function RegisteredUsers({
       {editing && (
         <EditUserModal
           row={editing}
+          cadastroOnly={buyerOnly || (editing.roles.includes("admin") && !isOwner)}
           allowedRoles={isOwner ? ["owner", "buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"] : ["buyer", "solicitante", "aprovador", "auditor", "comprador_setorial"]}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); reload(); onChanged?.(); }}
@@ -639,7 +640,7 @@ function RegisteredUsers({
 
 const TETO_OPCOES = [2000, 5000, 10000, 30000, 200000];
 
-function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRow & { roles: string[] }; allowedRoles: string[]; onClose: () => void; onSaved: () => void }) {
+function EditUserModal({ row, allowedRoles, cadastroOnly = false, onClose, onSaved }: { row: ProfileRow & { roles: string[] }; allowedRoles: string[]; cadastroOnly?: boolean; onClose: () => void; onSaved: () => void }) {
   const [full_name, setFullName] = useState(row.full_name ?? "");
   const [email, setEmail] = useState(row.email ?? "");
   const [cpf, setCpf] = useState(row.cpf ?? "");
@@ -676,7 +677,7 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
       return toast.error("Informe um e-mail válido.");
     }
-    if (role === "aprovador") {
+    if (!cadastroOnly && role === "aprovador") {
       if (departments.length === 0) return toast.error("Selecione ao menos um departamento vinculado.");
       if (!TETO_OPCOES.includes(teto)) return toast.error("Selecione um teto de alçada válido.");
     }
@@ -684,25 +685,19 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
     try {
       // 1) Atualiza dados de perfil (exceto e-mail — o e-mail é sincronizado
       //    de forma atômica com auth.users pelo server function abaixo).
-      const { error } = await supabase
-        .from("profiles")
-        .update({ full_name: full_name.trim(), cpf: cpf.trim(), phone: phone.trim() })
-        .eq("id", row.id);
-      if (error) throw error;
-
       // 2) Sincroniza SEMPRE o e-mail com auth.users (fonte da verdade para
       //    login). O server é idempotente: se auth.users já casa com o
       //    e-mail informado, apenas reconcilia o profile sem tocar na senha
       //    nem forçar logout. Se houve mudança real, retorna changed=true.
       const emailResult = (await updateEmailFn({
-        data: { user_id: row.id, email: newEmail },
+        data: { user_id: row.id, email: newEmail, full_name: full_name.trim(), cpf: cpf.trim(), phone: phone.trim() },
       })) as { ok: boolean; changed?: boolean; auth_updated?: boolean };
 
-      if (role !== currentRole && allowedRoles.includes(role)) {
+      if (!cadastroOnly && role !== currentRole && allowedRoles.includes(role)) {
         await updateRoleFn({ data: { user_id: row.id, role: role as any } });
       }
 
-      if (role === "aprovador") {
+      if (!cadastroOnly && role === "aprovador") {
         const { error: cfgErr } = await (supabase as any)
           .from("approver_settings")
           .upsert({ user_id: row.id, departments, teto_alcada: teto }, { onConflict: "user_id" });
@@ -753,8 +748,8 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+      <div className="bg-card rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold">Editar usuário</h3>
           <button onClick={onClose} className="p-1 hover:bg-accent rounded-md"><X className="h-4 w-4" /></button>
@@ -764,6 +759,7 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
           <Field label="E-mail" value={email} onChange={setEmail} type="email" />
           <Field label="CPF" value={cpf} onChange={setCpf} />
           <Field label="Telefone" value={phone} onChange={setPhone} />
+          {!cadastroOnly && (<>
           <label className="block">
             <span className="text-xs font-medium text-muted-foreground">Nível de acesso</span>
             <select
@@ -862,9 +858,10 @@ function EditUserModal({ row, allowedRoles, onClose, onSaved }: { row: ProfileRo
               </div>
             </div>
           )}
+          </>)}
 
           <p className="text-[11px] text-muted-foreground">
-            Observação: a alteração de e-mail aqui ajusta o perfil exibido. O e-mail de login é mantido pelo sistema de autenticação.
+            O e-mail informado aqui passa a ser o e-mail de login do usuário, para todos os fins. A senha continua a mesma.
           </p>
         </div>
         <div className="mt-6 flex justify-end gap-2">
