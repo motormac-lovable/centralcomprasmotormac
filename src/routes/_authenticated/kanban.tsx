@@ -70,9 +70,9 @@ export const Route = createFileRoute("/_authenticated/kanban")({
 const iconFor = { compras: Package, contratos: FileSignature, frete: Truck, materiais: Package } as const;
 
 function KanbanPage() {
-  const { isBuyer, isAuditor, isApprover, isOwner, isAdmin, isSectoralBuyer, user, loading } = useAuth();
+  const { isBuyer, isAuditor, isApprover, isOwner, isAdmin, isSectoralOnly, user, loading } = useAuth();
   // Comprador Setorial sem papel oficial: vê e conduz apenas os próprios cards setoriais.
-  const somenteSetorial = isSectoralBuyer && !isBuyer && !isAdmin && !isOwner && !isAuditor;
+  const somenteSetorial = isSectoralOnly;
   const [incluirSetoriais, setIncluirSetoriais] = useState(false);
   // Aprovador é somente-leitura no Kanban: suas ações ficam na tela de Aprovações.
   const canMoveCards = somenteSetorial || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner));
