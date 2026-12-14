@@ -34,3 +34,4 @@
 - Compra Setorial: sectoral_material_flags + src/lib/sectoral.ts, enforced by validate_sectoral_flow trigger; never touches approvals.
 - Quote freight: Supplier.frete, already inside Supplier.valor (supplier-freight.ts), so one total feeds everything.
 - Lots reuse cards and approval RPC to preserve rules.
+- Comprador Setorial = Comprador: has_role(_, 'buyer') also matches comprador_setorial (migration 0018) and isBuyer includes it; only the material group (sectoral flags) differs.

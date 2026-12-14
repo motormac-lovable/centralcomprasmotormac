@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isAdmin = isOwner || roles.includes("admin");
   const isSolicitante = roles.includes("solicitante");
   const isApprover = roles.includes("aprovador");
-  const isBuyer = isAdmin || roles.includes("buyer");
+  const isBuyer = isAdmin || roles.includes("buyer") || roles.includes("comprador_setorial");
   const isAuditor = roles.includes("auditor");
   const isSectoralBuyer = roles.includes("comprador_setorial");
   const hasAnyRole = isOwner || isAdmin || isBuyer || isSolicitante || isApprover || isAuditor || isSectoralBuyer;

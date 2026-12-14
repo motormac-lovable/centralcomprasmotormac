@@ -127,6 +127,13 @@
       "when": 1796996934650,
       "tag": "0017_sectoral_buyer_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797255120944,
+      "tag": "0018_sectoral_buyer_equals_buyer",
+      "breakpoints": true
     }
   ]
 }

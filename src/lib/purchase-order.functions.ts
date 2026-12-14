@@ -16,7 +16,7 @@ export const gerarPedidoCompra = createServerFn({ method: "POST" })
 
 async function exigirComprador(context: { supabase: any; userId: string }) {
   const { data: roles } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
-  const ok = (roles ?? []).some((r: { role: string }) => ["buyer", "admin", "owner"].includes(r.role));
+  const ok = (roles ?? []).some((r: { role: string }) => ["buyer", "comprador_setorial", "admin", "owner"].includes(r.role));
   if (!ok) throw new Error("Apenas compradores e administradores podem enviar o pedido ao fornecedor.");
 }
 

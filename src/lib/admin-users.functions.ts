@@ -106,7 +106,7 @@ export const setUserActiveState = createServerFn({ method: "POST" })
     const actor = await getActorInfo(supabaseAdmin, userId);
     const isOwner = actor.emailIsOwner || (callerRoles ?? []).some((r: any) => r.role === "owner");
     const isAdmin = isOwner || (callerRoles ?? []).some((r: any) => r.role === "admin");
-    const isBuyer = isAdmin || (callerRoles ?? []).some((r: any) => r.role === "buyer");
+    const isBuyer = isAdmin || (callerRoles ?? []).some((r: any) => r.role === "buyer" || r.role === "comprador_setorial");
     if (!isBuyer) throw new Response("Forbidden", { status: 403 });
 
     if (data.user_id === userId) {

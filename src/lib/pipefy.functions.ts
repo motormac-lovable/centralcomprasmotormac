@@ -9,7 +9,7 @@ async function exigirEquipeCompras(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
   const roles = new Set((data ?? []).map((r: any) => r.role as string));
-  if (!(roles.has("buyer") || roles.has("admin") || roles.has("owner")))
+  if (!(roles.has("buyer") || roles.has("comprador_setorial") || roles.has("admin") || roles.has("owner")))
     throw new Response("Apenas Compradores, Administradores e Proprietário podem executar esta ação.", { status: 403 });
   return supabaseAdmin;
 }
