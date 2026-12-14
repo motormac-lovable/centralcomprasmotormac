@@ -186,7 +186,7 @@ function ComplementaryUploadButton({
 }
 
 export function RequestsHistoryView({ history = false }: { history?: boolean }) {
-  const { user, fullName, isApprover, isBuyer, isOwner, isAdmin, approverDepartments } = useAuth();
+  const { user, fullName, isApprover, isBuyer, isOwner, isAdmin, isSectoralBuyer, approverDepartments } = useAuth();
   const [items, setItems] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -195,7 +195,9 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
 
   const approverScope = isApprover && !isOwner && !isAdmin && !isBuyer;
   // Proprietário e Administrador: visão completa de todas as solicitações.
-  const ownerScope = isOwner || isAdmin || (history && isBuyer);
+  // Comprador Setorial: mesmo histórico do comprador, mas só as compras dele.
+  const sectoralScope = history && isSectoralBuyer && !isAdmin;
+  const ownerScope = !sectoralScope && (isOwner || isAdmin || (history && isBuyer));
 
   const isOwnRequest = (it: Card) =>
     it.requester_id === user?.id ||
@@ -212,6 +214,12 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
 
     if (ownerScope) {
       // Proprietário enxerga tudo em tempo real.
+    } else if (sectoralScope) {
+      const esc = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+      const parts = [`requester_id.eq.${user.id}`, `assigned_to.eq.${user.id}`];
+      if (user.email) parts.push(`requester_email.ilike.${esc(user.email)}`);
+      if (fullName?.trim()) parts.push(`buyer_name.ilike.${esc(fullName.trim())}`);
+      q = q.or(parts.join(","));
     } else if (approverScope && approverDepartments.length > 0) {
       const deptList = approverDepartments.map((d) => `"${d.replace(/"/g, '\\"')}"`).join(",");
       const emailFilter = user.email ? `,requester_email.ilike.${user.email}` : "";
@@ -243,7 +251,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
       supabase.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, user?.email, approverScope, ownerScope, approverDepartments.join("|")]);
+  }, [user?.id, user?.email, fullName, approverScope, ownerScope, sectoralScope, approverDepartments.join("|")]);
 
   const filtered = useMemo(() => {
     const norm = (s: string) =>
