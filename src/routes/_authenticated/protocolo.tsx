@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/protocolo")({
 });
 
 function ProtocoloPage() {
-  const { isBuyer, isAdmin, isOwner, isAuditor, isSolicitante, isApprover, isSectoralOnly, user, fullName } = useAuth();
+  const { isBuyer, isAdmin, isOwner, isAuditor, isSolicitante, isApprover, isSectoralOnly, user } = useAuth();
   const allowed = isBuyer || isAdmin || isOwner || isAuditor;
   const canSend = !isAuditor && (isBuyer || isAdmin || isOwner);
   const [cards, setCards] = useState<Card[] | null>(null);
@@ -44,17 +44,14 @@ function ProtocoloPage() {
     let q = supabase.from("kanban_cards").select("*")
       .eq("status", "pedidos_gerados").gte("created_at", DATA_DE_CORTE_PRODUCAO_ISO)
       .order("status_changed_at", { ascending: false });
-    // Comprador Setorial: somente as compras que ele próprio conduziu.
+    // Comprador Setorial: mesma regra do Kanban — só as compras setoriais que ele emitiu.
     if (isSectoralOnly) {
       if (!user?.id) return;
-      const esc = (v: string) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-      const parts = [`requester_id.eq.${user.id}`, `assigned_to.eq.${user.id}`];
-      if (fullName?.trim()) parts.push(`buyer_name.ilike.${esc(fullName.trim())}`);
-      q = q.or(parts.join(","));
+      q = q.eq("requester_id", user.id).eq("data->>tipo_fluxo", "setorial");
     }
     const { data, error } = await q;
     if (mounted.current && version === loadVersion.current && !error) setCards(data ?? []);
-  }, [isSectoralOnly, user?.id, fullName]);
+  }, [isSectoralOnly, user?.id]);
   useEffect(() => {
     if (!allowed) return;
     mounted.current = true;
