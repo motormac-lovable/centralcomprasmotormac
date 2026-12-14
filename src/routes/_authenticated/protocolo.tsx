@@ -44,14 +44,15 @@ function ProtocoloPage() {
     let q = supabase.from("kanban_cards").select("*")
       .eq("status", "pedidos_gerados").gte("created_at", DATA_DE_CORTE_PRODUCAO_ISO)
       .order("status_changed_at", { ascending: false });
-    // Comprador Setorial: mesma regra do Kanban — só as compras setoriais que ele emitiu.
+    // Comprador Setorial: todos os pedidos que ele solicitou, setoriais ou comprados pelo time oficial.
     if (isSectoralOnly) {
       if (!user?.id) return;
-      q = q.eq("requester_id", user.id).eq("data->>tipo_fluxo", "setorial");
+      const email = user.email ? `,requester_email.ilike."${user.email.replace(/"/g, '\\"')}"` : "";
+      q = q.or(`requester_id.eq.${user.id}${email}`);
     }
     const { data, error } = await q;
     if (mounted.current && version === loadVersion.current && !error) setCards(data ?? []);
-  }, [isSectoralOnly, user?.id]);
+  }, [isSectoralOnly, user?.id, user?.email]);
   useEffect(() => {
     if (!allowed) return;
     mounted.current = true;
