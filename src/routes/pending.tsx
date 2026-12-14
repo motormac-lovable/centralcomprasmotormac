@@ -29,7 +29,7 @@ function PendingPage() {
     else if (isApprover) navigate({ to: "/aprovacoes" });
     else if (isAuditor) navigate({ to: "/dashboard" });
     else if (isSolicitante) navigate({ to: "/" });
-    else if (isSectoralBuyer) navigate({ to: "/kanban" });
+    else if (isSectoralBuyer) navigate({ to: "/" });
   }, [user, loading, isBuyer, isAdmin, isSolicitante, isApprover, isAuditor, isSectoralBuyer, isActive, navigate]);
 
 

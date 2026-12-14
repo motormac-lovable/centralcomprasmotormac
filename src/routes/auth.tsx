@@ -55,7 +55,7 @@ function AuthPage() {
   useEffect(() => {
     if (loading || !user) return;
     const hasAnyRole = isAdmin || isBuyer || isApprover || isAuditor || isSolicitante || isSectoralBuyer;
-    if (hasAnyRole) navigate({ to: isSectoralBuyer && !isAdmin && !isBuyer && !isApprover && !isAuditor && !isSolicitante ? "/kanban" : "/" });
+    if (hasAnyRole) navigate({ to: "/" });
     else navigate({ to: "/pending" });
   }, [user, loading, isAdmin, isBuyer, isSolicitante, isApprover, isAuditor, isSectoralBuyer, navigate]);
 
@@ -170,7 +170,7 @@ function SignInForm() {
       } else {
         sessionStorage.removeItem("welcomeProfile");
       }
-      navigate({ to: matched.length === 1 && setorial ? "/kanban" : "/" });
+      navigate({ to: "/" });
     } else {
       toast.info("Seu cadastro ainda está aguardando aprovação do proprietário.");
       navigate({ to: "/pending" });
