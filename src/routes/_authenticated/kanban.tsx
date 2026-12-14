@@ -33,6 +33,7 @@ import { InvoiceDocumentsSection } from "@/components/InvoiceDocumentsSection";
 import { DadosPagamentoSection } from "@/components/DadosPagamentoSection";
 import { BidRequestModal } from "@/components/BidRequestModal";
 import { MANUAL_ORDER_ENTRY_MESSAGE, manualOrderEntryBlock } from "@/lib/kanban-order-entry";
+import { REJECTION_DRAG_MESSAGE, REJECTION_MOTIVO_MESSAGE, rejectionMotivoError } from "@/lib/kanban-rejection";
 import { centroCustoLabel } from "@/lib/centros-de-custo";
 import { gerarPedidoCompra } from "@/lib/purchase-order.functions";
 import { PedidoEmailModal } from "@/components/PedidoEmailModal";
@@ -176,11 +177,17 @@ function KanbanPage() {
       toast.warning("Alerta", { description: MANUAL_ORDER_ENTRY_MESSAGE });
       return;
     }
+    // Rejeição exige justificativa digitada na interface: o arrasto direto é
+    // bloqueado e o card permanece na coluna de origem.
+    if (newStatus === "cotacoes_rejeitadas") {
+      toast.error("Ação não permitida", { description: REJECTION_DRAG_MESSAGE });
+      return;
+    }
     if (card.status === newStatus) return;
     await moveCard(card, newStatus);
   };
 
-  const moveCard = async (card: Card, requestedStatus: Status) => {
+  const moveCard = async (card: Card, requestedStatus: Status, motivo?: string) => {
     if (!canMoveCards) {
       toast.error(
         isApprover && !isAuditor
@@ -221,20 +228,15 @@ function KanbanPage() {
 
     // Governança: mover para "Cotações Rejeitadas" exige motivo obrigatório
     // (registrado em log com o padrão "Motivo: ..." lido pela notificação
-    // por e-mail).
+    // por e-mail). O motivo vem sempre da interface — nunca de janela do navegador.
     let rejectReason: string | null = null;
     if (newStatus === "cotacoes_rejeitadas") {
-      const input = window.prompt(
-        "Informe o motivo da rejeição desta cotação (obrigatório):",
-        "",
-      );
-      if (input === null) return; // usuário cancelou
-      const trimmed = input.trim();
-      if (!trimmed) {
-        toast.error("O motivo da rejeição é obrigatório.");
+      const blockReason = rejectionMotivoError(motivo);
+      if (blockReason) {
+        toast.error(blockReason);
         return;
       }
-      rejectReason = trimmed;
+      rejectReason = (motivo ?? "").trim();
     }
 
 
@@ -381,7 +383,7 @@ function KanbanPage() {
       }
       if (newStatus === "cotacoes_rejeitadas") {
         // Aguarda um instante para garantir que a observação de rejeição já foi
-        // persistida (fluxo de quick-reject grava o log em UPDATE separado).
+        // persistida pelo UPDATE da própria movimentação.
         setTimeout(() => {
           notifyRejected({ data: { cardId: card.id } })
             .then((r) => {
@@ -1071,7 +1073,7 @@ type ItemMaterial = {
   unidadeMedida: string;
 };
 
-function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: Card; onClose: () => void; onMove: (c: Card, s: Status) => Promise<void>; onOpenRelated: (c: Card) => void }) {
+function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: Card; onClose: () => void; onMove: (c: Card, s: Status, motivo?: string) => Promise<void>; onOpenRelated: (c: Card) => void }) {
   // Defesa: sempre buscar o registro fresco do banco ao abrir o card,
   // garantindo que o "data" (incluindo materiais escolhidos pelo solicitante)
   // permaneça fixado no card em todas as etapas do Kanban.
@@ -1167,6 +1169,9 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
   const [showQuickReject, setShowQuickReject] = useState(false);
   const [quickRejectMotivo, setQuickRejectMotivo] = useState("");
   const [quickRejecting, setQuickRejecting] = useState(false);
+  const [showDecisionReject, setShowDecisionReject] = useState(false);
+  const [decisionRejectMotivo, setDecisionRejectMotivo] = useState("");
+  const [decisionRejecting, setDecisionRejecting] = useState(false);
   const [showAddMaterial, setShowAddMaterial] = useState(false);
   const [novoMaterial, setNovoMaterial] = useState<ItemMaterial>({ material: "", codigo: "", quantidade: "", unidadeMedida: "" });
   const [novaPeca, setNovaPeca] = useState<{ pn: string; descricao: string; especificacao: string }>({ pn: "", descricao: "", especificacao: "" });
@@ -1399,37 +1404,30 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
     }
     onClose();
   };
-  const reject = async () => {
-    await onMove(card, "cotacoes_rejeitadas");
+  const confirmDecisionReject = async () => {
+    const motivo = decisionRejectMotivo.trim();
+    if (!motivo) {
+      toast.error(REJECTION_MOTIVO_MESSAGE);
+      return;
+    }
+    setDecisionRejecting(true);
+    await onMove(card, "cotacoes_rejeitadas", motivo);
+    setDecisionRejecting(false);
+    setShowDecisionReject(false);
+    setDecisionRejectMotivo("");
     onClose();
   };
   const confirmQuickReject = async () => {
     const motivo = quickRejectMotivo.trim();
     if (!motivo) {
-      toast.error("Informe a justificativa para rejeitar a solicitação.");
+      toast.error(REJECTION_MOTIVO_MESSAGE);
       return;
     }
     setQuickRejecting(true);
-    const author = fullName || user?.email || "Comprador";
-    const log: Observation = {
-      at: new Date().toISOString(),
-      author,
-      text: `❌ Solicitação rejeitada na etapa inicial por ${author}. Motivo: ${motivo}`,
-    };
-    const { error } = await supabase
-      .from("kanban_cards")
-      .update({ observations: [...observations, log] as never })
-      .eq("id", card.id);
-    if (error) {
-      setQuickRejecting(false);
-      toast.error(translateError(error, "Não foi possível registrar a rejeição."));
-      return;
-    }
-    await onMove(card, "cotacoes_rejeitadas");
+    await onMove(card, "cotacoes_rejeitadas", motivo);
     setQuickRejecting(false);
     setShowQuickReject(false);
     setQuickRejectMotivo("");
-    toast.success("Solicitação rejeitada e movida para Cotações Rejeitadas.");
     onClose();
   };
   const [simulandoErp, setSimulandoErp] = useState(false);
@@ -1517,12 +1515,45 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
                     <CheckCircle2 className="h-4 w-4" /> Aprovar cotação
                   </button>
                   <button
-                    onClick={reject}
+                    onClick={() => setShowDecisionReject(true)}
                     className="inline-flex items-center gap-2 rounded-md bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold"
                   >
                     <XCircle className="h-4 w-4" /> Reprovar
                   </button>
                 </div>
+                {showDecisionReject && (
+                  <div className="mt-3 space-y-2">
+                    <label className="text-xs font-medium text-red-800 dark:text-red-200">
+                      Justificativa (obrigatória)
+                    </label>
+                    <textarea
+                      value={decisionRejectMotivo}
+                      onChange={(e) => setDecisionRejectMotivo(e.target.value)}
+                      placeholder="Por que esta cotação está sendo rejeitada?"
+                      rows={3}
+                      className="w-full rounded-md border border-red-300 bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { setShowDecisionReject(false); setDecisionRejectMotivo(""); }}
+                        disabled={decisionRejecting}
+                        className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-60"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={confirmDecisionReject}
+                        disabled={decisionRejecting || !decisionRejectMotivo.trim()}
+                        className="inline-flex items-center gap-2 rounded-md bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        <XCircle className="h-4 w-4" />
+                        {decisionRejecting ? "Rejeitando..." : "Confirmar rejeição"}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <p className="mt-3 text-[11px] text-muted-foreground">
                   Fluxo 100% nativo: o Aprovador decide pelo <strong>Painel de Cotações para Aprovação</strong>. Ao aprovar, o card vai diretamente para <strong>Pedidos Gerados</strong>.
                 </p>
