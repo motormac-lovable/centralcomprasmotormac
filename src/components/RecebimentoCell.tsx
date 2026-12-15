@@ -75,9 +75,9 @@ export function RecebimentoButtons({
 
   const titleUp = status === "confirmado" ? `Recebimento confirmado (${rec?.estrelas}/5)` :
     status === "aguardando_docs" ? "Aguardando anexos fiscais do comprador" :
-    status === "pendente_aceite" ? (canAct ? "Confirmar recebimento" : "Aguardando confirmação do solicitante") : "Indisponível nesta etapa";
+    status === "pendente_aceite" ? (canAct ? "Confirmar recebimento" : "Aguardando confirmação do solicitante ou comprador autorizado") : "Indisponível nesta etapa";
   const titleDown = status === "problema" ? `Problema reportado: ${rec?.relato ?? ""}` :
-    status === "pendente_aceite" && canAct ? "Reportar problema na entrega" : "Indisponível nesta etapa";
+    status === "pendente_aceite" ? (canAct ? "Reportar problema na entrega" : "Aguardando confirmação do solicitante ou comprador autorizado") : "Indisponível nesta etapa";
 
   const btn = (active: boolean, color: string) =>
     active ? { backgroundColor: color, color: "#fff" } : undefined;
@@ -107,7 +107,7 @@ export function RecebimentoButtons({
           <div className="space-y-3 text-sm">
             {open === "up" ? (
               <>
-                <p className="font-medium">Ao confirmar o recebimento o solicitante indica que:</p>
+                <p className="font-medium">Ao confirmar o recebimento, você indica que:</p>
                 <ol className="list-decimal pl-5 space-y-1.5">
                   <li>Recebeu as mercadorias ou serviço citadas nessa solicitação. Em caso de dúvidas, clique em “visualizar” na guia Minhas solicitações e confira o que você pediu; e</li>
                   <li>Os requisitos de prestação serviço ou mercadoria foram atendidos;</li>

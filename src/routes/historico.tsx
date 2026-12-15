@@ -17,6 +17,7 @@ import { RequestDetailsModal, type DetailCard } from "@/components/RequestDetail
 import { lotInfo, splitParent, orderLotHistory } from "@/lib/quotation-lots";
 import { RecebimentoButtons } from "@/components/RecebimentoCell";
 import { compradorResponsavel, podeRegistrarRecebimento } from "@/lib/recebimento";
+import { isCardSetorial, isSectoralSupportAccount } from "@/lib/sectoral";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/historico")({
@@ -394,7 +395,7 @@ function HistoricoPage() {
                   </div>
                   <h3 className="font-medium mt-0.5 truncate">{it.title}</h3>
                   {it.summary && <p className="text-sm text-muted-foreground truncate">{it.summary}</p>}
-                  {(lotInfo(it.data) || splitParent(it.data)) && <div className="flex flex-wrap items-center gap-3 mt-3"><Button variant="outline" size="sm" onClick={()=>setDetail(it)}>Visualizar detalhes</Button>{lotInfo(it.data) && <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({isOfficialBuyer,isSectoralBuyer,isResponsibleBuyer:compradorResponsavel({userId:user?.id,assignedTo:it.assigned_to,fullName,buyerName:it.buyer_name}),isRequester:it.requester_id===user?.id || !!user?.email && it.requester_email?.toLowerCase()===user.email.toLowerCase(),isOwner,isAdmin,isApprover,approverDepartments,centroCustoDescricao:(it.data as Record<string,unknown>)['centro_custo_descricao'] as string})} onUpdated={reload}/>}</div>}
+                  {(lotInfo(it.data) || splitParent(it.data)) && <div className="flex flex-wrap items-center gap-3 mt-3"><Button variant="outline" size="sm" onClick={()=>setDetail(it)}>Visualizar detalhes</Button>{lotInfo(it.data) && <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({isOfficialBuyer,isSectoralBuyer,isSectoralSupport:isSectoralSupportAccount(user?.email),isSectoralCard:isCardSetorial(it.data),isResponsibleBuyer:compradorResponsavel({userId:user?.id,assignedTo:it.assigned_to,fullName,buyerName:it.buyer_name}),isRequester:it.requester_id===user?.id || !!user?.email && it.requester_email?.toLowerCase()===user.email.toLowerCase(),isOwner,isAdmin,isApprover,approverDepartments,centroCustoDescricao:(it.data as Record<string,unknown>)['centro_custo_descricao'] as string})} onUpdated={reload}/>}</div>}
                   <div className="mt-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-1 text-xs">
                     <span className="flex items-baseline gap-1 text-muted-foreground min-w-0">
                       <span aria-hidden>👤</span>

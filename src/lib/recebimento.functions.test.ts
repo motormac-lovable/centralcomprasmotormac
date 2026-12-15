@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   role: "buyer", requester: "outro", assigned: "outro", status: "pedidos_gerados",
+  email: "teste@example.com", setorial: false,
   docs: true, confirmed: false, update: vi.fn(), protocolo: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => ({
@@ -9,7 +10,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => ({
 }) }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
-  auth: { admin: { getUserById: async () => ({ data: { user: { email: "teste@example.com" } } }) } },
+  auth: { admin: { getUserById: async () => ({ data: { user: { email: mocks.email } } }) } },
   from(table: string) {
     const chain = {
       select() { return chain; }, eq() { return chain; },
@@ -20,6 +21,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
           id: "card", status: mocks.status, requester_id: mocks.requester,
           requester_email: "outro@example.com", assigned_to: mocks.assigned, buyer_name: "Outro",
           data: {
+            ...(mocks.setorial ? { tipo_fluxo: "setorial" } : {}),
             faturamento: mocks.docs ? { notas_fiscais: [{}], boletos: [{}] } : {},
             dados_pagamento: { condicao_de_pagamento: "Boleto" },
             ...(mocks.confirmed ? { recebimento: { status: "confirmado" } } : {}),
@@ -41,7 +43,7 @@ const input = () => ({ data: { card_id: "card", decisao: "confirmado", estrelas:
 } });
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(mocks, { role: "buyer", requester: "outro", assigned: "outro", status: "pedidos_gerados", docs: true, confirmed: false });
+  Object.assign(mocks, { role: "buyer", requester: "outro", assigned: "outro", status: "pedidos_gerados", email: "teste@example.com", setorial: false, docs: true, confirmed: false });
   mocks.protocolo.mockResolvedValue({ ok: true, protocolo: { card_id: "123" } });
 });
 
@@ -60,8 +62,22 @@ describe("recebimento autorizado no servidor", () => {
     mocks.role = "comprador_setorial"; mocks.assigned = "eu";
     expect((await run(input())).ok).toBe(true);
   });
-  it("comprador setorial não recebe compras alheias nem dispara protocolo", async () => {
+  it("conta de suporte recebe compra setorial de outro usuário", async () => {
     mocks.role = "comprador_setorial";
+    mocks.email = "compradorsetorial@motormac.com.br";
+    mocks.setorial = true;
+    expect((await run(input())).ok).toBe(true);
+    expect(mocks.protocolo).toHaveBeenCalledTimes(1);
+  });
+  it("conta de suporte não recebe compra do time oficial", async () => {
+    mocks.role = "comprador_setorial";
+    mocks.email = "compradorsetorial@motormac.com.br";
+    await expect(run(input())).rejects.toMatchObject({ status: 403 });
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+  it("outro comprador setorial não recebe compras alheias nem dispara protocolo", async () => {
+    mocks.role = "comprador_setorial";
+    mocks.setorial = true;
     await expect(run(input())).rejects.toMatchObject({ status: 403 });
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.protocolo).not.toHaveBeenCalled();

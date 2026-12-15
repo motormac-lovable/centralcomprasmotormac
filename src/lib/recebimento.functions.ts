@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { RELATO_MAX, SUGESTAO_MAX, notaFinal, compradorResponsavel, podeRegistrarRecebimento, recebimentoStatus } from "@/lib/recebimento";
+import { isCardSetorial, isSectoralSupportAccount } from "@/lib/sectoral";
 
 /**
  * Registro de recebimento por usuários autorizados, incluindo compradores.
@@ -38,6 +39,8 @@ export const registrarRecebimento = createServerFn({ method: "POST" })
       isRequester,
       isOfficialBuyer: roles.has("buyer"),
       isSectoralBuyer: roles.has("comprador_setorial"),
+      isSectoralSupport: isSectoralSupportAccount(email),
+      isSectoralCard: isCardSetorial(card.data),
       isResponsibleBuyer: compradorResponsavel({ userId, assignedTo: card.assigned_to, fullName: prof?.full_name, buyerName: card.buyer_name }),
       isOwner: roles.has("owner"),
       isAdmin: roles.has("admin"),

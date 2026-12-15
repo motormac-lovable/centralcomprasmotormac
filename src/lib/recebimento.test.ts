@@ -61,6 +61,15 @@ describe("recebimento por compradores", () => {
   it("comprador setorial não recebe compras alheias", () => {
     expect(pode({ ...base, isSectoralBuyer: true, isResponsibleBuyer: false })).toBe(false);
   });
+  it("conta de suporte recebe compra setorial de outro usuário", () => {
+    expect(pode({ ...base, isSectoralBuyer: true, isSectoralSupport: true, isSectoralCard: true })).toBe(true);
+  });
+  it("conta de suporte não recebe compra do time oficial", () => {
+    expect(pode({ ...base, isSectoralBuyer: true, isSectoralSupport: true, isSectoralCard: false })).toBe(false);
+  });
+  it("marcação de suporte sem perfil setorial não cria autoridade", () => {
+    expect(pode({ ...base, isSectoralSupport: true, isSectoralCard: true })).toBe(false);
+  });
   it("vínculo sem perfil comprador não cria uma nova autoridade", () => {
     expect(pode({ ...base, isResponsibleBuyer: true })).toBe(false);
   });

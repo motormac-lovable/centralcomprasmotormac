@@ -1,7 +1,7 @@
 import { inicioHistoricoSolicitante } from "@/lib/history-window";
-import { isSectoralSupportAccount } from "@/lib/sectoral";
+import { isCardSetorial, isSectoralSupportAccount } from "@/lib/sectoral";
 import { Link } from "@tanstack/react-router";
-import { Fragment as FragmentRow, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, Inbox, RefreshCw, Search, Paperclip, Loader2, Eye, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -196,9 +196,9 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
 
 
   const approverScope = isApprover && !isOwner && !isAdmin && !isBuyer;
-  // Proprietário e Administrador: visão completa de todas as solicitações.
-  // Comprador Setorial: mesmo histórico do comprador, mas só as compras dele.
-  const sectoralScope = history && isSectoralBuyer && !isAdmin;
+  // Proprietário, Administrador e Comprador Oficial: visão completa de todas as solicitações.
+  // Comprador Setorial: mesmo histórico do comprador, mas só as compras dele (ou todas as setoriais na conta de suporte).
+  const sectoralScope = history && isSectoralBuyer && !isOfficialBuyer && !isAdmin && !isOwner;
   const ownerScope = !sectoralScope && (isOwner || isAdmin || (history && isBuyer));
 
   const isOwnRequest = (it: Card) =>
@@ -385,8 +385,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                     const dept = ((it.data as any)?.departamento as string | undefined) ?? "";
                     const att = canAttach(it);
                     return (
-                      <FragmentRow key={it.id}>
-                      <tr className="border-t align-top">
+                      <tr key={it.id} className="border-t align-top">
                         <td className="px-2 py-3 font-mono text-xs">{lotInfo(it.data) ? it.title : it.codigo_unico ?? "—"}</td>
                         <td className="px-2 py-3">
                           <span className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
@@ -448,7 +447,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                           )}
                         </td>
                         <td className="px-2 py-3 text-center border-l" style={splitParent(it.data) ? {} : recebimentoCellStyle(it)}>
-                          {splitParent(it.data) ? <span className="text-xs text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOfficialBuyer, isSectoralBuyer, isResponsibleBuyer: compradorResponsavel({ userId: user?.id, assignedTo: it.assigned_to, fullName, buyerName: it.buyer_name }), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
+                          {splitParent(it.data) ? <span className="text-xs text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOfficialBuyer, isSectoralBuyer, isSectoralSupport: isSectoralSupportAccount(user?.email), isSectoralCard: isCardSetorial(it.data), isResponsibleBuyer: compradorResponsavel({ userId: user?.id, assignedTo: it.assigned_to, fullName, buyerName: it.buyer_name }), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
                         </td>
                         <td className="px-2 py-3 min-w-[185px] whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -457,7 +456,6 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                           </div>
                         </td>
                       </tr>
-                      </FragmentRow>
                     );
                   })}
                 </tbody>
@@ -535,7 +533,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                   </div>
                   <div className="mt-3 flex items-center justify-between rounded-md px-2 py-1 text-xs" style={splitParent(it.data) ? {} : recebimentoCellStyle(it)}>
                     <span className="text-muted-foreground">Recebimento</span>
-                    {splitParent(it.data) ? <span className="text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOfficialBuyer, isSectoralBuyer, isResponsibleBuyer: compradorResponsavel({ userId: user?.id, assignedTo: it.assigned_to, fullName, buyerName: it.buyer_name }), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
+                    {splitParent(it.data) ? <span className="text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOfficialBuyer, isSectoralBuyer, isSectoralSupport: isSectoralSupportAccount(user?.email), isSectoralCard: isCardSetorial(it.data), isResponsibleBuyer: compradorResponsavel({ userId: user?.id, assignedTo: it.assigned_to, fullName, buyerName: it.buyer_name }), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <ViewButton onClick={() => setDetail(it as DetailCard)} />

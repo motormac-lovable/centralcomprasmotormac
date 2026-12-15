@@ -56,11 +56,15 @@ export function compradorResponsavel(p: {
 }
 
 /** Preserva autoridades existentes; comprador oficial recebe qualquer compra e
- *  comprador setorial apenas solicitações próprias ou sob sua responsabilidade. */
+ *  comprador setorial apenas solicitações próprias ou sob sua responsabilidade.
+ *  A única exceção é a conta de suporte identificada pela interface e pelo servidor,
+ *  e somente quando o card pertence ao fluxo setorial. */
 export function podeRegistrarRecebimento(p: {
   isRequester: boolean;
   isOfficialBuyer?: boolean;
   isSectoralBuyer?: boolean;
+  isSectoralSupport?: boolean;
+  isSectoralCard?: boolean;
   isResponsibleBuyer?: boolean;
   isOwner: boolean;
   isAdmin: boolean;
@@ -68,7 +72,8 @@ export function podeRegistrarRecebimento(p: {
   approverDepartments: string[];
   centroCustoDescricao?: string | null;
 }): boolean {
-  if (p.isRequester || p.isOwner || p.isAdmin || p.isOfficialBuyer || (p.isSectoralBuyer && p.isResponsibleBuyer)) return true;
+  const suporteSetorial = p.isSectoralBuyer && p.isSectoralSupport && p.isSectoralCard;
+  if (p.isRequester || p.isOwner || p.isAdmin || p.isOfficialBuyer || (p.isSectoralBuyer && p.isResponsibleBuyer) || suporteSetorial) return true;
   const cc = (p.centroCustoDescricao ?? "").trim().toUpperCase();
   return p.isApprover && !!cc && p.approverDepartments.some((d) => d.trim().toUpperCase() === cc);
 }
