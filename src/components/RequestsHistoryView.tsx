@@ -11,7 +11,7 @@ import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
 import { uploadRequesterFiles } from "@/lib/requester-files";
 import { COMPLEMENTARY_MAX_FILES, COMPLEMENTARY_MAX_SIZE_MB, countExistingFiles } from "@/lib/complementary-upload";
 import { RequestDetailsModal, type DetailCard } from "@/components/RequestDetailsModal";
-import { podeRegistrarRecebimento } from "@/lib/recebimento";
+import { compradorResponsavel, podeRegistrarRecebimento } from "@/lib/recebimento";
 import { RecebimentoButtons, recebimentoCellStyle } from "@/components/RecebimentoCell";
 import { rotuloPedido } from "@/lib/purchase-order-number";
 import { orderLotHistory, splitParent, lotInfo } from "@/lib/quotation-lots";
@@ -49,7 +49,7 @@ function ViewButton({ onClick }: { onClick: () => void }) {
 
 type Card = Pick<
   Database["public"]["Tables"]["kanban_cards"]["Row"],
-  "id" | "kind" | "title" | "summary" | "status" | "created_at" | "codigo_unico" | "numero_pedido_linx" | "requester_email" | "requester_id" | "data" | "buyer_name" | "status_changed_at" | "attachments" | "suppliers"
+  "id" | "kind" | "title" | "summary" | "status" | "created_at" | "codigo_unico" | "numero_pedido_linx" | "requester_email" | "requester_id" | "assigned_to" | "data" | "buyer_name" | "status_changed_at" | "attachments" | "suppliers"
 >;
 
 const STATUS_META: Record<Status, { label: string; tone: string }> =
@@ -187,7 +187,7 @@ function ComplementaryUploadButton({
 }
 
 export function RequestsHistoryView({ history = false }: { history?: boolean }) {
-  const { user, fullName, isApprover, isBuyer, isOwner, isAdmin, isSectoralBuyer, approverDepartments } = useAuth();
+  const { user, fullName, isApprover, isBuyer, isOwner, isAdmin, isSectoralBuyer, isOfficialBuyer, approverDepartments } = useAuth();
   const [items, setItems] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -209,7 +209,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
     setLoading(true);
     let q = supabase
       .from("kanban_cards")
-      .select("id, kind, title, summary, status, created_at, codigo_unico, numero_pedido_linx, requester_email, requester_id, data, buyer_name, status_changed_at, attachments, suppliers")
+      .select("id, kind, title, summary, status, created_at, codigo_unico, numero_pedido_linx, requester_email, requester_id, assigned_to, data, buyer_name, status_changed_at, attachments, suppliers")
       .gte("created_at", DATA_DE_CORTE_PRODUCAO_ISO)
       .order("created_at", { ascending: false });
 
@@ -445,7 +445,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                           )}
                         </td>
                         <td className="px-2 py-3 text-center border-l" style={splitParent(it.data) ? {} : recebimentoCellStyle(it)}>
-                          {splitParent(it.data) ? <span className="text-xs text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
+                          {splitParent(it.data) ? <span className="text-xs text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOfficialBuyer, isSectoralBuyer, isResponsibleBuyer: compradorResponsavel({ userId: user?.id, assignedTo: it.assigned_to, fullName, buyerName: it.buyer_name }), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
                         </td>
                         <td className="px-2 py-3 min-w-[185px] whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
@@ -532,7 +532,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                   </div>
                   <div className="mt-3 flex items-center justify-between rounded-md px-2 py-1 text-xs" style={splitParent(it.data) ? {} : recebimentoCellStyle(it)}>
                     <span className="text-muted-foreground">Recebimento</span>
-                    {splitParent(it.data) ? <span className="text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
+                    {splitParent(it.data) ? <span className="text-muted-foreground">Por lote</span> : <RecebimentoButtons card={it} canAct={podeRegistrarRecebimento({ isRequester: isOwnRequest(it), isOfficialBuyer, isSectoralBuyer, isResponsibleBuyer: compradorResponsavel({ userId: user?.id, assignedTo: it.assigned_to, fullName, buyerName: it.buyer_name }), isOwner, isAdmin, isApprover, approverDepartments, centroCustoDescricao: (it.data as any)?.centro_custo_descricao })} onUpdated={reload} />}
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <ViewButton onClick={() => setDetail(it as DetailCard)} />

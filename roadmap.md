@@ -28,3 +28,5 @@
 
 - [x] Remover Marketaux e sua chave, compartilhar notícias RSS e conferir tela de Notícias: oito manchetes reais no navegador; 145 testes passaram. Indicadores sem leitura real ficam indisponíveis, sem valores fixos.
 - [x] Desativar Pagamento Pix isolado; dados antigos lidos como Depósito com código preservado. Banco, Agência e Conta Corrente exigidos no salvamento e pré-envio; campos conferidos no Kanban sem salvar pedidos reais. Nenhum novo protocolo externo enviado.
+
+- [x] Liberar recebimento ao Comprador Oficial em qualquer compra e ao Setorial nas próprias/responsáveis; 167 testes passaram, incluindo autorização do servidor e protocolo simulado. Tabela existente conferida no navegador com Proprietário; nenhum recebimento ou protocolo real criado.

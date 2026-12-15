@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { RELATO_MAX, SUGESTAO_MAX, notaFinal, podeRegistrarRecebimento, recebimentoStatus } from "@/lib/recebimento";
+import { RELATO_MAX, SUGESTAO_MAX, notaFinal, compradorResponsavel, podeRegistrarRecebimento, recebimentoStatus } from "@/lib/recebimento";
 
 /**
- * Registro de recebimento pelo solicitante. Só o próprio solicitante,
+ * Registro de recebimento por usuários autorizados, incluindo compradores.
  * só com o card em Pedidos Gerados e NF+Boleto+XML anexados, e uma única vez.
  * Grava apenas data.recebimento — não altera status, alçadas nem Kanban.
  */
@@ -23,18 +23,22 @@ export const registrarRecebimento = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: card } = await supabaseAdmin
-      .from("kanban_cards").select("id, status, data, requester_id, requester_email, buyer_name").eq("id", data.card_id).maybeSingle();
+      .from("kanban_cards").select("id, status, data, requester_id, requester_email, buyer_name, assigned_to").eq("id", data.card_id).maybeSingle();
     if (!card) throw new Response("Solicitação não encontrada.", { status: 404 });
 
     const { data: au } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = (au?.user?.email ?? "").toLowerCase();
     const isRequester = card.requester_id === userId || (!!email && (card.requester_email ?? "").toLowerCase() === email);
-    const { data: rolesRows } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+    const { data: rolesRows } = await context.supabase.from("user_roles").select("role").eq("user_id", userId);
     const roles = new Set((rolesRows ?? []).map((r: any) => r.role as string));
     const { data: apr } = await supabaseAdmin.from("approver_settings").select("departments").eq("user_id", userId).maybeSingle();
+    const { data: prof } = await supabaseAdmin.from("profiles").select("full_name, phone").eq("id", userId).maybeSingle();
     const ccDesc = ((card.data as any)?.centro_custo_descricao as string | undefined) ?? null;
     const permitido = podeRegistrarRecebimento({
       isRequester,
+      isOfficialBuyer: roles.has("buyer"),
+      isSectoralBuyer: roles.has("comprador_setorial"),
+      isResponsibleBuyer: compradorResponsavel({ userId, assignedTo: card.assigned_to, fullName: prof?.full_name, buyerName: card.buyer_name }),
       isOwner: roles.has("owner"),
       isAdmin: roles.has("admin"),
       isApprover: roles.has("aprovador"),
@@ -49,7 +53,6 @@ export const registrarRecebimento = createServerFn({ method: "POST" })
     if (data.decisao === "problema" && !relato)
       throw new Response("Explique o que aconteceu antes de confirmar.", { status: 400 });
 
-    const { data: prof } = await supabaseAdmin.from("profiles").select("full_name, phone").eq("id", userId).maybeSingle();
     const nome = (prof as any)?.full_name || email || "Solicitante";
     const nota = notaFinal(data.estrelas);
     const recebimento = {
@@ -71,7 +74,7 @@ export const registrarRecebimento = createServerFn({ method: "POST" })
         sender_name: nome,
         sender_email: email,
         sender_phone: (prof as any)?.phone ?? "",
-        sender_role: isRequester ? "solicitante" : roles.has("owner") ? "owner" : roles.has("admin") ? "admin" : "aprovador",
+        sender_role: isRequester ? "solicitante" : roles.has("owner") ? "owner" : roles.has("admin") ? "admin" : roles.has("buyer") ? "buyer" : roles.has("comprador_setorial") ? "comprador_setorial" : "aprovador",
         buyer_name: card.buyer_name,
         body: `⚠️ ALERTA DE RECEBIMENTO: ${isRequester ? "o solicitante" : nome} reportou uma falha na entrega (${nota}/5 estrelas): "${relato}"`,
       });

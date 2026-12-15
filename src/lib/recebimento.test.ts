@@ -39,3 +39,37 @@ describe("permissão de recebimento", () => {
     expect(pode(base)).toBe(false);
   });
 });
+
+
+describe("recebimento por compradores", () => {
+  const base = { isRequester: false, isOwner: false, isAdmin: false, isApprover: false, approverDepartments: [] };
+  it("comprador oficial recebe qualquer compra mesmo sem vínculo", () => {
+    expect(pode({ ...base, isOfficialBuyer: true, isResponsibleBuyer: false })).toBe(true);
+  });
+  it("comprador setorial recebe sua própria solicitação", () => {
+    expect(pode({ ...base, isSectoralBuyer: true, isRequester: true })).toBe(true);
+  });
+  it("comprador setorial recebe compra sob sua responsabilidade", () => {
+    expect(pode({ ...base, isSectoralBuyer: true, isResponsibleBuyer: true })).toBe(true);
+  });
+  it("comprador setorial não recebe compras alheias", () => {
+    expect(pode({ ...base, isSectoralBuyer: true, isResponsibleBuyer: false })).toBe(false);
+  });
+  it("vínculo sem perfil comprador não cria uma nova autoridade", () => {
+    expect(pode({ ...base, isResponsibleBuyer: true })).toBe(false);
+  });
+});
+
+import { compradorResponsavel } from "./recebimento";
+describe("vínculo de recebimento", () => {
+  it("identifica pelo usuário atribuído", () => {
+    expect(compradorResponsavel({ userId: "a", assignedTo: "a", fullName: null, buyerName: null })).toBe(true);
+  });
+  it("identifica pelo nome cadastral verificado", () => {
+    expect(compradorResponsavel({ userId: "a", assignedTo: null, fullName: "Danieli Jacoby", buyerName: " DANIELI JACOBY " })).toBe(true);
+  });
+  it("não trata nomes vazios ou outro comprador como vínculo", () => {
+    expect(compradorResponsavel({ userId: "a", assignedTo: "b", fullName: "", buyerName: "" })).toBe(false);
+    expect(compradorResponsavel({ userId: "a", assignedTo: "b", fullName: "Danieli", buyerName: "Outro" })).toBe(false);
+  });
+});

@@ -11,6 +11,7 @@ interface AuthState {
   isOwner: boolean;
   isAdmin: boolean;
   isBuyer: boolean;
+  isOfficialBuyer: boolean;
   isSolicitante: boolean;
   isApprover: boolean;
   isAuditor: boolean;
@@ -33,6 +34,7 @@ const Ctx = createContext<AuthState>({
   isOwner: false,
   isAdmin: false,
   isBuyer: false,
+  isOfficialBuyer: false,
   isSolicitante: false,
   isApprover: false,
   isAuditor: false,
@@ -191,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isOwner,
     isAdmin,
     isBuyer,
+    isOfficialBuyer: roles.includes("buyer"),
     isSolicitante,
     isApprover,
     isAuditor,
