@@ -1,20 +1,26 @@
 import { describe, it, expect } from "vitest";
 import { recebimentoStatus, notaFinal } from "./recebimento";
 
-const docs = { faturamento: { notas_fiscais: [{}], boletos: [{}], xml: "<x/>" } };
+const docs = { faturamento: { notas_fiscais: [{}], boletos: [{}] } };
 
 describe("recebimento", () => {
   it("fora de Pedidos Gerados fica neutro", () => {
     expect(recebimentoStatus({ status: "em_cotacao", data: docs })).toBe("neutro");
   });
-  it("Pedidos Gerados sem NF+Boleto+XML aguarda documentos", () => {
-    expect(recebimentoStatus({ status: "pedidos_gerados", data: { faturamento: { notas_fiscais: [{}], boletos: [{}] } } })).toBe("aguardando_docs");
+  it("sem nota fiscal aguarda documentos mesmo com pagamento salvo", () => {
+    expect(recebimentoStatus({ status: "pedidos_gerados", data: { faturamento: { boletos: [{}] }, dados_pagamento: { condicao_de_pagamento: "Boleto" } } })).toBe("aguardando_docs");
   });
-  it("NF+Boleto+XML sem dados de pagamento ainda não libera o aceite", () => {
+  it("NF e boleto sem dados de pagamento ainda não liberam o aceite", () => {
     expect(recebimentoStatus({ status: "pedidos_gerados", data: docs })).toBe("aguardando_docs");
   });
-  it("NF+Boleto+XML com dados de pagamento salvos libera o aceite", () => {
+  it("NF e boleto com pagamento salvo liberam o aceite sem XML", () => {
     expect(recebimentoStatus({ status: "pedidos_gerados", data: { ...docs, dados_pagamento: { condicao_de_pagamento: "Boleto" } } })).toBe("pendente_aceite");
+  });
+  it("depósito libera com NF e pagamento salvo, sem boleto nem XML", () => {
+    expect(recebimentoStatus({ status: "pedidos_gerados", data: { faturamento: { notas_fiscais: [{}] }, dados_pagamento: { condicao_de_pagamento: "Depósito" } } })).toBe("pendente_aceite");
+  });
+  it("Boleto continua exigindo o anexo do boleto", () => {
+    expect(recebimentoStatus({ status: "pedidos_gerados", data: { faturamento: { notas_fiscais: [{}] }, dados_pagamento: { condicao_de_pagamento: "Boleto" } } })).toBe("aguardando_docs");
   });
   it("decisão registrada fica congelada", () => {
     expect(recebimentoStatus({ status: "pedidos_gerados", data: { ...docs, recebimento: { status: "problema" } } })).toBe("problema");

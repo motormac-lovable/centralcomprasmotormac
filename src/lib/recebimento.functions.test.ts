@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
           id: "card", status: mocks.status, requester_id: mocks.requester,
           requester_email: "outro@example.com", assigned_to: mocks.assigned, buyer_name: "Outro",
           data: {
-            faturamento: mocks.docs ? { notas_fiscais: [{}], boletos: [{}], xml: "<x/>" } : {},
+            faturamento: mocks.docs ? { notas_fiscais: [{}], boletos: [{}] } : {},
             dados_pagamento: { condicao_de_pagamento: "Boleto" },
             ...(mocks.confirmed ? { recebimento: { status: "confirmado" } } : {}),
           },
@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("recebimento autorizado no servidor", () => {
-  it("comprador oficial registra qualquer compra e chama o protocolo existente", async () => {
+  it("comprador oficial registra sem XML e chama o protocolo existente", async () => {
     expect((await run(input())).ok).toBe(true);
     expect(mocks.update).toHaveBeenCalledWith({ data: expect.objectContaining({ recebimento: expect.objectContaining({ status: "confirmado" }) }) });
     expect(mocks.protocolo).toHaveBeenCalledWith(expect.anything(), "card", "eu");

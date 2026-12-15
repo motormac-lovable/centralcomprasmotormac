@@ -2176,13 +2176,12 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
                 const nextData = { ...(rawData as Record<string, unknown>), faturamento: fat };
                 setFreshCard({ ...(freshCard ?? cardProp), data: nextData as never } as Card);
               }}
-              renderPagamento={(boletos, saveXml) => (
+              renderPagamento={(boletos) => (
                 <DadosPagamentoSection
                   key={`pg-${card.id}`}
                   card={{ ...(card as any), data: rawData }}
                   editable={canWriteKanban}
                   boletosSlot={boletos}
-                  salvarAntes={saveXml}
                   onChanged={(nextData) => setFreshCard({ ...(freshCard ?? cardProp), data: nextData as never } as Card)}
                 />
               )}

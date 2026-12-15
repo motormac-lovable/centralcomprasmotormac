@@ -25,7 +25,7 @@ export function hasDocumentosFiscaisCompletos(data: unknown): boolean {
   // Boleto só é exigido quando a forma de pagamento salva é Boleto (sem dados salvos, segue exigindo).
   const pg = (data as any)?.dados_pagamento;
   const precisaBoleto = !pg?.condicao_de_pagamento || exigeBoleto(pg);
-  return (f.notas_fiscais?.length ?? 0) > 0 && (!precisaBoleto || (f.boletos?.length ?? 0) > 0) && !!f.xml?.trim();
+  return (f.notas_fiscais?.length ?? 0) > 0 && (!precisaBoleto || (f.boletos?.length ?? 0) > 0);
 }
 
 /** Estado da célula de Recebimento — decisão final congela o estado. */

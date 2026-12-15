@@ -5,7 +5,7 @@ import { RELATO_MAX, SUGESTAO_MAX, notaFinal, compradorResponsavel, podeRegistra
 
 /**
  * Registro de recebimento por usuários autorizados, incluindo compradores.
- * só com o card em Pedidos Gerados e NF+Boleto+XML anexados, e uma única vez.
+ * só com o card em Pedidos Gerados e NF anexada, boleto quando exigido e dados de pagamento salvos, e uma única vez.
  * Grava apenas data.recebimento — não altera status, alçadas nem Kanban.
  */
 export const registrarRecebimento = createServerFn({ method: "POST" })

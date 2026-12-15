@@ -30,3 +30,5 @@
 - [x] Desativar Pagamento Pix isolado; dados antigos lidos como Depósito com código preservado. Banco, Agência e Conta Corrente exigidos no salvamento e pré-envio; campos conferidos no Kanban sem salvar pedidos reais. Nenhum novo protocolo externo enviado.
 
 - [x] Liberar recebimento ao Comprador Oficial em qualquer compra e ao Setorial nas próprias/responsáveis; 167 testes passaram, incluindo autorização do servidor e protocolo simulado. Tabela existente conferida no navegador com Proprietário; nenhum recebimento ou protocolo real criado.
+
+- [x] Retirar o campo XML e sua exigência no recebimento; 172 testes passaram, incluindo recebimento e chamada automática simulada sem XML. Campo ausente conferido no Kanban; nenhum recebimento nem protocolo real enviado.

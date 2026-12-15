@@ -20,7 +20,7 @@ describe("Disponibilidade do protocolo", () => {
     expect(s.pronto).toBe(false);
     expect(s.pendencias).toContain("Data de vencimento não informada. Confira os dados de pagamento no card.");
   });
-  it("libera somente com todas as pendências resolvidas e Recebido", () => {
+  it("libera sem XML, somente com todas as pendências resolvidas e Recebido", () => {
     expect(situacaoProtocolo(card).pronto).toBe(true);
     expect(situacaoProtocolo({ ...card, data: { ...dados, recebimento: null } }).pronto).toBe(false);
   });

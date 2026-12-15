@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Receipt, FileText, Trash2, Download, Eye, Plus, Loader2, Copy, Check } from "lucide-react";
+import { Receipt, FileText, Trash2, Download, Eye, Plus, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   INVOICE_ACCEPT,
@@ -14,9 +14,6 @@ import {
   type InvoiceFile,
 } from "@/lib/invoice-documents";
 import { translateError } from "@/lib/error-messages";
-import { copyBrowserText } from "@/lib/browser-compat";
-import { useServerFn } from "@tanstack/react-start";
-import { extrairDadosPagamento } from "@/lib/pipefy.functions";
 
 type CardShape = {
   id: string;
@@ -108,22 +105,17 @@ export function InvoiceDocumentsSection({
   editable: boolean;
   author?: string;
   onChanged?: (fat: Faturamento) => void;
-  renderPagamento?: (boletos: ReactNode, saveXml: () => Promise<Faturamento | null | undefined>) => ReactNode;
+  renderPagamento?: (boletos: ReactNode) => ReactNode;
 }) {
   const initial = getFaturamento(card.data);
   const [notas, setNotas] = useState<InvoiceFile[]>(initial.notas_fiscais ?? []);
   const [boletos, setBoletos] = useState<InvoiceFile[]>(initial.boletos ?? []);
-  const [xml, setXml] = useState<string>(initial.xml ?? "");
-  const [xmlDirty, setXmlDirty] = useState(false);
   const [busy, setBusy] = useState<"nf" | "boleto" | null>(null);
-  const [copied, setCopied] = useState(false);
   const nfInput = useRef<HTMLInputElement>(null);
   const boletoInput = useRef<HTMLInputElement>(null);
-  const extrair = useServerFn(extrairDadosPagamento);
-  const [lendoChave, setLendoChave] = useState(false);
 
   const persist = async (
-    patch: Partial<Pick<Faturamento, "notas_fiscais" | "boletos" | "xml">>,
+    patch: Partial<Pick<Faturamento, "notas_fiscais" | "boletos">>,
     logText?: string,
   ) => {
     const currentData = (card.data as Record<string, unknown>) ?? {};
@@ -187,7 +179,6 @@ export function InvoiceDocumentsSection({
         if (kind === "nf") setNotas(next);
         else setBoletos(next);
         toast.success(`${uploaded.length} arquivo(s) enviado(s).`);
-        if (kind === "nf" && editable && !xml.trim()) void lerChave(next);
       } else {
         await Promise.all(uploaded.map((f) => removeInvoiceFile(f.path)));
       }
@@ -198,20 +189,6 @@ export function InvoiceDocumentsSection({
       if (kind === "nf" && nfInput.current) nfInput.current.value = "";
       if (kind === "boleto" && boletoInput.current) boletoInput.current.value = "";
     }
-  };
-
-  /** Lê automaticamente a chave de 44 dígitos da NF anexada; se falhar, o comprador digita. */
-  const lerChave = async (notasAtuais: InvoiceFile[]) => {
-    setLendoChave(true);
-    try {
-      const r = await extrair({ data: { card_id: card.id } });
-      if (r.ok && r.chave_nfe) {
-        const fat = await persist({ notas_fiscais: notasAtuais, xml: r.chave_nfe },
-          `📑 Chave da NF-e lida automaticamente do PDF anexado (${author ?? "Comprador"}).`);
-        if (fat) { setXml(r.chave_nfe); setXmlDirty(false); toast.success("Chave da NF-e preenchida a partir do PDF. Confira."); }
-      } else toast.warning("Não foi possível ler a chave da NF-e. Informe-a manualmente.");
-    } catch { toast.warning("Não foi possível ler a chave da NF-e. Informe-a manualmente."); }
-    finally { setLendoChave(false); }
   };
 
   const handleDelete = async (kind: "nf" | "boleto", file: InvoiceFile) => {
@@ -227,31 +204,6 @@ export function InvoiceDocumentsSection({
       if (kind === "nf") setNotas(next);
       else setBoletos(next);
       toast.success("Arquivo removido.");
-    }
-  };
-
-  /** Salva o XML apenas se alterado; chamado pelo botão "Salvar" da condição de pagamento. */
-  const saveXml = async (): Promise<Faturamento | null | undefined> => {
-    if (!xmlDirty) return undefined;
-    const trimmed = xml.trim();
-    const log = trimmed
-      ? `📑 ${author ?? "Comprador"} registrou o código/chave do XML da NF-e.`
-      : `📑 ${author ?? "Comprador"} removeu o código/chave do XML da NF-e.`;
-    const fat = await persist({ xml: trimmed }, log);
-    if (fat) setXmlDirty(false);
-    return fat;
-  };
-
-  const copyXml = async () => {
-    const value = xml.trim();
-    if (!value) return;
-    try {
-      await copyBrowserText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-      toast.success("Código copiado!");
-    } catch {
-      toast.error("Não foi possível copiar.");
     }
   };
 
@@ -343,60 +295,8 @@ export function InvoiceDocumentsSection({
         )}
       </div>
 
-      {/* XML da NF-e */}
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            📑 Código/Chave do XML da NF-e
-          </h4>
-          {editable && xml.trim() && (
-            <button
-              type="button"
-              onClick={copyXml}
-              title="Copiar código"
-              aria-label="Copiar código do XML"
-              className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-muted text-muted-foreground"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
-          )}
-        </div>
-        {editable ? (
-          <div className="space-y-2">
-            <textarea
-              value={xml}
-              onChange={(e) => { setXml(e.target.value); setXmlDirty(true); }}
-              placeholder="Cole aqui a chave de 44 dígitos ou o bloco XML da NF-e…"
-              rows={4}
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono outline-none focus:ring-2 focus:ring-primary/40"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <span className="text-[11px] text-muted-foreground">
-                {lendoChave ? "Lendo a chave no PDF… · " : ""}{xml.trim().length} caracteres{xmlDirty ? " · será salvo ao clicar em Salvar" : ""}
-              </span>
-            </div>
-          </div>
-        ) : xml.trim() ? (
-          <div className="space-y-2">
-            <div className="rounded-md border bg-background p-3 text-xs font-mono break-all max-h-40 overflow-auto">
-              {xml}
-            </div>
-            <button
-              type="button"
-              onClick={copyXml}
-              className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? "Copiado!" : "Copiar código"}
-            </button>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground italic">Nenhum código/chave XML informado.</p>
-        )}
-      </div>
-
       {/* Condição de pagamento: o bloco de boletos só abre quando a forma escolhida pede boleto. */}
-      {renderPagamento ? renderPagamento(boletosBlock, saveXml) : boletosBlock}
+      {renderPagamento ? renderPagamento(boletosBlock) : boletosBlock}
     </section>
   );
 }
