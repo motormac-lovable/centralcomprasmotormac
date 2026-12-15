@@ -27,4 +27,11 @@ describe("Disponibilidade do protocolo", () => {
   it("bloqueia sem número PC", () => {
     expect(situacaoProtocolo({ ...card, data: { ...dados, pedido_compra: null } }).pronto).toBe(false);
   });
+  it.each(["Depósito", "Pagamento Pix"])("%s só fica pronto com Banco, Agência e Conta Corrente", (condicao) => {
+    const pagamento = { ...dados.dados_pagamento, condicao_de_pagamento: condicao, codigo_pix: "pix@exemplo.com" };
+    const incompleto = situacaoProtocolo({ ...card, data: { ...dados, dados_pagamento: pagamento } });
+    expect(incompleto.pronto).toBe(false);
+    expect(incompleto.pendencias).toEqual(["Preencha Banco, Agência e Conta Corrente."]);
+    expect(situacaoProtocolo({ ...card, data: { ...dados, dados_pagamento: { ...pagamento, banco: "1", agencia: "2", conta_corrente: "3" } } }).pronto).toBe(true);
+  });
 });

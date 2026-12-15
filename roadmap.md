@@ -27,3 +27,4 @@
 - [ ] Conferir a exclusão no compras.motormac.local — depende da atualização pela equipe responsável e de acesso ao ambiente interno; as permissões e a exclusão no servidor não foram alteradas.
 
 - [x] Remover Marketaux e sua chave, compartilhar notícias RSS e conferir tela de Notícias: oito manchetes reais no navegador; 145 testes passaram. Indicadores sem leitura real ficam indisponíveis, sem valores fixos.
+- [x] Desativar Pagamento Pix isolado; dados antigos lidos como Depósito com código preservado. Banco, Agência e Conta Corrente exigidos no salvamento e pré-envio; campos conferidos no Kanban sem salvar pedidos reais. Nenhum novo protocolo externo enviado.

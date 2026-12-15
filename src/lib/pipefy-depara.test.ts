@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { centroCustoPipefy, empresaPipefy, setorPipefy } from "./pipefy-depara";
-import { validarDadosPagamento, parseCondicaoMapa, normalizarVencimento } from "./pagamento";
+import { validarDadosPagamento, parseCondicaoMapa, normalizarVencimento, getDadosPagamento, FORMAS_PAGAMENTO, CONDICOES_PAGAMENTO } from "./pagamento";
 import { montarCamposPipefy, PIPEFY_VENCIMENTO_FIELDS } from "./pipefy-payload";
 
 describe("De/Para Pipefy", () => {
@@ -62,12 +62,41 @@ describe("De/Para Pipefy", () => {
   });
 });
 
-describe("Pagamento Pix e parcelamento opcional", () => {
+describe("Depósito com código Pix e parcelamento opcional", () => {
   const base = { numero_nf: "1", valor_documento: "100", data_vencimento: "2026-12-01" };
-  it("Pix exige Chave Pix e favorecido, sem banco e sem boleto", () => {
-    const erros = validarDadosPagamento({ ...base, condicao_de_pagamento: "Pagamento Pix" }, false);
-    expect(erros).toEqual(["Informe a Chave Pix.", "Informe o nome do favorecido."]);
-    expect(validarDadosPagamento({ ...base, condicao_de_pagamento: "Pagamento Pix", codigo_pix: "a@b.com", nome_favorecido: "Fulano" }, false)).toEqual([]);
+  it("não permite Pix como condição de novos pagamentos", () => {
+    expect(CONDICOES_PAGAMENTO).not.toContain("Pagamento Pix");
+    expect(FORMAS_PAGAMENTO).toContain("Depósito");
+  });
+  it("depósito com Pix exige Banco, Agência e Conta Corrente", () => {
+    const dados = { ...base, condicao_de_pagamento: "Depósito" as const, codigo_pix: "a@b.com" };
+    for (const banco of [{}, { banco: "1", agencia: "2" }, { banco: "1", conta_corrente: "3" }, { agencia: "2", conta_corrente: "3" }]) {
+      expect(validarDadosPagamento({ ...dados, ...banco }, false)).toEqual(["Preencha Banco, Agência e Conta Corrente."]);
+    }
+    expect(validarDadosPagamento({ ...dados, banco: "1", agencia: "2", conta_corrente: "3" }, false)).toEqual([]);
+    expect(validarDadosPagamento({ ...dados, banco: "1", agencia: "2", conta_corrente: "3", codigo_pix: "" }, false)).toEqual([]);
+  });
+  it("preserva Pix antigo como Depósito e exige os dados bancários", () => {
+    const raw = { ...base, condicao_de_pagamento: "Pagamento Pix", codigo_pix: "a@b.com", nome_favorecido: "Fulano" };
+    const dados = getDadosPagamento({ dados_pagamento: raw });
+    expect(dados).toEqual({ ...raw, condicao_de_pagamento: "Depósito" });
+    expect(raw.condicao_de_pagamento).toBe("Pagamento Pix");
+    expect(validarDadosPagamento(dados, false)).toEqual(["Preencha Banco, Agência e Conta Corrente."]);
+  });
+  it.each(["Depósito", "Pagamento Pix"])("envia %s com dados bancários e código Pix; bloqueia dados incompletos", (condicao) => {
+    const card = { id: "1", empresa: "DMMC", unidade: "Porto Alegre", title: "Compra", data: {
+      pedido_compra: { numero: "PC9311260001" }, departamento: "201", centro_custo_codigo: "2122", centro_custo_descricao: "TI",
+      dados_pagamento: { ...base, condicao_de_pagamento: condicao, fornecedor: "Fornecedor", banco: "1", agencia: "2", conta_corrente: "3", codigo_pix: "a@b.com" },
+    } };
+    const result = montarCamposPipefy(card, "comprador@motormac.com.br");
+    expect(result.pendencias).toEqual([]);
+    expect(result.campos).toEqual(expect.arrayContaining([
+      { field_id: "condi_o_de_pagamento", field_value: "Depósito" },
+      { field_id: "banco", field_value: "1" }, { field_id: "ag_ncia", field_value: "2" },
+      { field_id: "conta_corrente", field_value: "3" }, { field_id: "c_digo_pix", field_value: "a@b.com" },
+    ]));
+    const incompleto = { ...card, data: { ...card.data, dados_pagamento: { ...card.data.dados_pagamento, agencia: "" } } };
+    expect(montarCamposPipefy(incompleto, "comprador@motormac.com.br").pendencias).toEqual(["Preencha Banco, Agência e Conta Corrente."]);
   });
   it("parcelado marcado exige parcelas; depósito parcelado não exige boleto", () => {
     const p = { ...base, condicao_de_pagamento: "Depósito" as const, banco: "1", agencia: "2", conta_corrente: "3", parcelado: true,

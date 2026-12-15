@@ -180,10 +180,6 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot, 
           Pagamento parcelado?
         </label>
         {c === "Boleto" && boletosSlot && <div className="md:col-span-3">{boletosSlot}</div>}
-        {c === "Pagamento Pix" && (<>
-          <Field label="Chave Pix" required><input className={inputCls} value={d.codigo_pix} onChange={(e) => set("codigo_pix", e.target.value)} /></Field>
-          <Field label="Nome do favorecido" required><input className={inputCls} value={d.nome_favorecido ?? ""} onChange={(e) => set("nome_favorecido", e.target.value)} /></Field>
-        </>)}
 
         {!parc && <Field label="Data de vencimento" required>
           <input aria-label="Data de vencimento" type="date" className={inputCls} value={d.data_vencimento ?? ""}

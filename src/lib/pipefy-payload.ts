@@ -100,8 +100,9 @@ export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: stri
   add("livre_de_d_bito", "Sim");
   const c = pg.condicao_de_pagamento;
   const parc = isParcelado(pg);
-  // O formulário Pipefy não tem "Pix": vai como Depósito com o campo Código Pix.
-  add("condi_o_de_pagamento", parc ? "Parcelado" : c === "Pagamento Pix" ? "Depósito" : c);
+  if (c === "Depósito" && (!pg.banco?.trim() || !pg.agencia?.trim() || !pg.conta_corrente?.trim()))
+    pend.push("Preencha Banco, Agência e Conta Corrente.");
+  add("condi_o_de_pagamento", parc ? "Parcelado" : c);
   if (parc) {
     add("n_mero_de_parcelas", String(pg.parcelas_detalhe?.length ?? ""));
     (pg.parcelas_detalhe ?? []).slice(0, 12).forEach((p, i) => {
@@ -117,7 +118,6 @@ export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: stri
     else pend.push("Data de vencimento não informada. Confira os dados de pagamento no card.");
   }
   if (c === "Depósito") { add("banco", pg.banco); add("ag_ncia", pg.agencia); add("conta_corrente", pg.conta_corrente); add("c_digo_pix", pg.codigo_pix); }
-  if (c === "Pagamento Pix") add("c_digo_pix", pg.codigo_pix);
   if (c === "Cartão corporativo") add("respons_vel_pelo_cart_o", pg.responsavel_pelo_cartao);
   // Com rateio o Pipefy não exige Centro de Custo; o documento vai no campo Planilha Rateio.
   if (rateio) add("tipo_de_lan_amento", "Rateio");
@@ -130,6 +130,6 @@ export function montarCamposPipefy(card: CardParaProtocolo, compradorEmail: stri
   add("uma_despesa_de_contrato", pg.despesa_contrato || "Não");
   if (pg.despesa_contrato === "Sim") add("n_mero_do_contrato", pg.numero_contrato);
   add("n_mero_da_ordem_de_compra", oc);
-  add("observa_es", c === "Pagamento Pix" && pg.nome_favorecido ? `${just}\n\nPagamento Pix — Favorecido: ${pg.nome_favorecido}` : just);
+  add("observa_es", c === "Depósito" && pg.codigo_pix && pg.nome_favorecido ? `${just}\n\nPagamento Pix — Favorecido: ${pg.nome_favorecido}` : just);
   return { campos: f, pendencias: pend, copiaEmail: card.requester_email || null };
 }

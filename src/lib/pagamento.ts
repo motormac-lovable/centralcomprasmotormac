@@ -1,6 +1,6 @@
 /** Dados de pagamento preenchidos pelo comprador em Pedidos Gerados (data.dados_pagamento). Browser-safe. */
 export const CONDICOES_PAGAMENTO = [
-  "Boleto", "Pagamento Pix", "Depósito", "Parcelado", "Cartão corporativo", "Adiantamento Fornecedor", "Adiantamento Viagem",
+  "Boleto", "Depósito", "Parcelado", "Cartão corporativo", "Adiantamento Fornecedor", "Adiantamento Viagem",
 ] as const;
 /** Formas exibidas no seletor; "Parcelado" virou opção marcável (legado aceito na leitura). */
 export const FORMAS_PAGAMENTO = CONDICOES_PAGAMENTO.filter((c) => c !== "Parcelado");
@@ -32,7 +32,9 @@ export type DadosPagamento = {
 
 export function getDadosPagamento(data: unknown): Partial<DadosPagamento> {
   const raw = (data as { dados_pagamento?: Partial<DadosPagamento> } | null)?.dados_pagamento;
-  return raw && typeof raw === "object" ? raw : {};
+  if (!raw || typeof raw !== "object") return {};
+  // Compatibilidade de leitura: preserva a chave e demais dados dos pagamentos antigos.
+  return String(raw.condicao_de_pagamento) === "Pagamento Pix" ? { ...raw, condicao_de_pagamento: "Depósito" } : raw;
 }
 
 /** Lê "30/60/90", "30, 60" ou "3x" do Mapa Comparativo e sugere parcelas. */
@@ -89,16 +91,12 @@ export function validarDadosPagamento(d: Partial<DadosPagamento>, temBoleto: boo
   const e: string[] = [];
   if (!d.numero_nf?.trim()) e.push("Informe o Número da NF.");
   if (!(parseValor(d.valor_documento) > 0)) e.push("Informe o Valor do Documento.");
-  const c = d.condicao_de_pagamento;
+  const c = String(d.condicao_de_pagamento) === "Pagamento Pix" ? "Depósito" : d.condicao_de_pagamento;
   if (!c) { e.push("Selecione a condição de pagamento."); return e; }
   const parc = isParcelado(d);
   if (!parc && !normalizarVencimento(d.data_vencimento))
     e.push(c === "Boleto" ? "Leia o boleto para obter a data de vencimento." : "Informe uma data de vencimento válida.");
   if (exigeBoleto(d) && !temBoleto) e.push("Anexe o boleto em Documentos de Faturamento.");
-  if (c === "Pagamento Pix") {
-    if (!d.codigo_pix?.trim()) e.push("Informe a Chave Pix.");
-    if (!d.nome_favorecido?.trim()) e.push("Informe o nome do favorecido.");
-  }
   if (c === "Depósito" && (!d.banco?.trim() || !d.agencia?.trim() || !d.conta_corrente?.trim()))
     e.push("Preencha Banco, Agência e Conta Corrente.");
   if (parc) {
