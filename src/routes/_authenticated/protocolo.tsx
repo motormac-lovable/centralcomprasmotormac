@@ -14,6 +14,7 @@ import { rotuloPedido } from "@/lib/purchase-order-number";
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
 
+import { isSectoralSupportAccount } from "@/lib/sectoral";
 export const Route = createFileRoute("/_authenticated/protocolo")({
   head: () => ({
     meta: [
@@ -48,7 +49,9 @@ function ProtocoloPage() {
     if (isSectoralOnly) {
       if (!user?.id) return;
       const email = user.email ? `,requester_email.ilike."${user.email.replace(/"/g, '\\"')}"` : "";
-      q = q.or(`requester_id.eq.${user.id}${email}`);
+      // Conta de teste/suporte setorial: também todos os pedidos setoriais de qualquer usuário.
+      const todas = isSectoralSupportAccount(user.email) ? ",data->>tipo_fluxo.eq.setorial" : "";
+      q = q.or(`requester_id.eq.${user.id}${email}${todas}`);
     }
     const { data, error } = await q;
     if (mounted.current && version === loadVersion.current && !error) setCards(data ?? []);

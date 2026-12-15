@@ -51,7 +51,7 @@ import { useLotFamily } from "@/lib/use-lot-family";
 import { criarLoteCotacao, enviarLoteAprovacao, descartarLoteCotacao } from "@/lib/quotation-lots.functions";
 import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
 import { LotSupplierPrices } from "@/components/LotSupplierPrices";
-import { cardVisivelKanban, isCardSetorial } from "@/lib/sectoral";
+import { cardVisivelKanban, isCardSetorial, isSectoralSupportAccount } from "@/lib/sectoral";
 
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
@@ -74,6 +74,8 @@ function KanbanPage() {
   const { isBuyer, isAuditor, isApprover, isOwner, isAdmin, isSectoralOnly, user, loading } = useAuth();
   // Comprador Setorial sem papel oficial: vê e conduz apenas os próprios cards setoriais.
   const somenteSetorial = isSectoralOnly;
+  // Conta de teste/suporte setorial: enxerga os cards setoriais de todos os usuários.
+  const verTodasSetoriais = somenteSetorial && isSectoralSupportAccount(user?.email);
   const [incluirSetoriais, setIncluirSetoriais] = useState(false);
   // Aprovador é somente-leitura no Kanban: suas ações ficam na tela de Aprovações.
   const canMoveCards = somenteSetorial || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner));
@@ -482,7 +484,7 @@ function KanbanPage() {
                 label={col.label}
                 tone={col.tone}
                 bg={col.bg}
-                allCards={cards.filter((c) => cardVisivelKanban(c, { somenteSetorial, userId: user?.id ?? null, incluirSetoriais }) && c.status === col.id && !(lotInfo(c.data) && c.status === "em_cotacao"))}
+                allCards={cards.filter((c) => cardVisivelKanban(c, { somenteSetorial, userId: user?.id ?? null, incluirSetoriais, verTodasSetoriais }) && c.status === col.id && !(lotInfo(c.data) && c.status === "em_cotacao"))}
                 query={columnQueries[col.id]}
                 onQueryChange={(q) => setColumnQueries((prev) => ({ ...prev, [col.id]: q }))}
                 onOpen={setOpen}

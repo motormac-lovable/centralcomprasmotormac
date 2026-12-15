@@ -25,12 +25,19 @@ export function rotaSetorial(isSetorial: boolean, codigos: Array<string | undefi
 export const isCardSetorial = (data: unknown) =>
   !!data && typeof data === "object" && (data as Record<string, unknown>).tipo_fluxo === "setorial";
 
-/** Visibilidade no Kanban: setorial vê só os próprios cards setoriais; time oficial escolhe incluir setoriais. */
+/** Conta de teste/suporte: única conta setorial que enxerga as compras setoriais de todos os usuários. */
+export const SECTORAL_SUPPORT_EMAIL = "compradorsetorial@motormac.com.br";
+
+export const isSectoralSupportAccount = (email?: string | null) =>
+  !!email && email.trim().toLowerCase() === SECTORAL_SUPPORT_EMAIL;
+
+/** Visibilidade no Kanban: setorial vê só os próprios cards setoriais (a conta de suporte vê todos os setoriais); time oficial escolhe incluir setoriais. */
 export function cardVisivelKanban(
   card: { requester_id: string | null; data: unknown },
-  opts: { somenteSetorial: boolean; userId: string | null; incluirSetoriais: boolean },
+  opts: { somenteSetorial: boolean; userId: string | null; incluirSetoriais: boolean; verTodasSetoriais?: boolean },
 ): boolean {
   const setorial = isCardSetorial(card.data);
+  if (opts.somenteSetorial && opts.verTodasSetoriais) return setorial;
   if (opts.somenteSetorial) return setorial && !!opts.userId && card.requester_id === opts.userId;
   return opts.incluirSetoriais || !setorial;
 }

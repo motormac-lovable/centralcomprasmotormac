@@ -16,7 +16,7 @@
 - Receipt confirmation (thumbs up/down) is stored only in kanban_cards.data.recebimento via the registrarRecebimento server function, which verifies the caller (requester, owner, admin, or approver whose departments include the card cost-center description, via podeRegistrarRecebimento) and Pedidos Gerados + NF/Boleto/XML; it never changes status, approvals or Kanban rules.
 - Pipefy payment protocol (runs only after recebimento "confirmado", via pipefy-protocolo.server.ts called by registrarRecebimento or the Protocolo tab; saving dados_pagamento releases the receipt step): De/Para rules live in browser-safe src/lib/pipefy-depara.ts + pipefy-payload.ts; payment data is stored only in kanban_cards.data.dados_pagamento and protocol result in data.protocolo_pipefy, written by pipefy.functions.ts (buyer/admin/owner checked server-side, Pedidos Gerados only); never changes status, approvals or transitions.
 - Normalize document due dates with pagamento.ts and map each installment to its verified public-form field in pipefy-payload.ts; this avoids invented dates and mismatched installment order.
-- Normalize notification and protocol failures with error-messages.ts before display or persistence; external provider messages must not bypass localization.
+- Normalize notification/protocol failures with error-messages.ts before display or persistence (pt-BR).
 - Keep the Protocolo table synced from kanban_cards through a unique, cleaned-up realtime subscription and focus/online/visible polling recovery; all sending paths persist to the same data.protocolo_pipefy source, so stale requests must not overwrite newer reads.
 - Derive Protocolo readiness through browser-safe situacaoProtocolo using montarCamposPipefy's sending requirements, so missing data is shown and the send button stays disabled without changing server authority.
 - Upload Pipefy attachments through pipefy-attachments.ts using objectName, contentType and contentLength plus the PUT MIME header; reject lost filenames to preserve original extensions and bytes without changing Central download rules.
@@ -28,10 +28,10 @@
 - Contract-only directorial actions use contract_director_action through contratos.functions.ts, with row locks and verified caller authority; keep subtype rules in contratos.ts and reuse existing attachment controls to preserve all other categories and download rules.
 - Run unit tests with vitest.config.ts without the Start RPC transform so mocked server handlers are exercised directly instead of generated transport stubs.
 - All outgoing e-mail goes through sendRawEmail in src/lib/mail-transport.server.ts, which picks Gmail (connector) or manual SMTP from public.email_settings (edited in Admin, server-only table); keeps one switch for every notification path.
-- Keep the Kanban visual period default in browser-safe kanban-period.ts, separate from the production data cutoff, so changing the initial filter never changes stored data or access rules.
+- Kanban period default: kanban-period.ts, separate from the production cutoff.
 - New-request forms are disabled per hostname via browser-safe src/lib/request-host.ts (Hub, FormShell, createCard); only the public Lovable host is listed so the internal compras.motormac.local install and Kanban/approvals stay fully active.
 - Material→buyer reassignment lives in public.material_buyer_overrides (admin/owner write) and material_buyer_suggestions (buyers propose, admin approves); getCompradoraByCodigo consults overrides loaded via material-buyers.ts before the Apollo sheet, so the spreadsheet stays the untouched default.
-- Sectoral: sectoral_material_flags + sectoral.ts + validate_sectoral_flow trigger.
+- Sectoral: sectoral_material_flags + sectoral.ts + validate_sectoral_flow trigger; all-sectoral view only via isSectoralSupportAccount, never the role.
 - Supplier.frete is inside Supplier.valor (supplier-freight.ts).
 - Lots reuse cards and approval RPC to preserve rules.
 - comprador_setorial counts as buyer in has_role and isBuyer; only material group differs.

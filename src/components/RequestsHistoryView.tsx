@@ -1,4 +1,5 @@
 import { inicioHistoricoSolicitante } from "@/lib/history-window";
+import { isSectoralSupportAccount } from "@/lib/sectoral";
 import { Link } from "@tanstack/react-router";
 import { Fragment as FragmentRow, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, Inbox, RefreshCw, Search, Paperclip, Loader2, Eye, MessageSquare } from "lucide-react";
@@ -220,6 +221,8 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
       const parts = [`requester_id.eq.${user.id}`, `assigned_to.eq.${user.id}`];
       if (user.email) parts.push(`requester_email.ilike.${esc(user.email)}`);
       if (fullName?.trim()) parts.push(`buyer_name.ilike.${esc(fullName.trim())}`);
+      // Conta de teste/suporte setorial: também todas as compras setoriais de qualquer usuário.
+      if (isSectoralSupportAccount(user.email)) parts.push("data->>tipo_fluxo.eq.setorial");
       q = q.or(parts.join(","));
     } else if (approverScope && approverDepartments.length > 0) {
       const deptList = approverDepartments.map((d) => `"${d.replace(/"/g, '\\"')}"`).join(",");
