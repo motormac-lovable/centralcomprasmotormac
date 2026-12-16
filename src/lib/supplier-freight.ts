@@ -27,15 +27,17 @@ export function totalItensComFrete(totalItens: number, frete: string | undefined
 }
 
 /**
- * Frete (em centavos) a discriminar no Pedido de Compra. Retorna 0 quando não há frete,
- * quando ele não cabe no total ou quando os valores por item (todos preenchidos) somados
- * ao frete não fecham com o total — caso de registros antigos em que o frete foi perdido.
+ * Frete e total (em centavos) do Pedido de Compra. O frete lançado sempre compõe o total:
+ * normalmente já está dentro do valor gravado; quando o valor gravado é só a soma dos itens
+ * (registro em que o frete ficou de fora), o frete é somado por cima.
  */
-export function freteDiscriminado(total: string, frete: string | undefined | null, totaisItens: number[] = []): number {
+export function fretePedido(total: string, frete: string | undefined | null, totaisItens: number[] = []): { frete: number; total: number } {
   const f = centavos(frete);
   const t = centavos(total);
-  if (f <= 0 || f > t) return 0;
+  if (f <= 0) return { frete: 0, total: t };
   const completos = totaisItens.length > 0 && totaisItens.every((v) => v > 0);
-  if (completos && Math.abs(totaisItens.reduce((s, v) => s + Math.round(v * 100), 0) + f - t) > 1) return 0;
-  return f;
+  const soma = totaisItens.reduce((a, v) => a + Math.round(v * 100), 0);
+  if (completos && Math.abs(soma - t) <= 1) return { frete: f, total: t + f };
+  if (f > t) return { frete: 0, total: t };
+  return { frete: f, total: t };
 }

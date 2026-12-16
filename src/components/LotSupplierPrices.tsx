@@ -154,7 +154,7 @@ function SupplierPrices({
         {!readOnly && (
           <Button
             size="sm"
-            disabled={busy || (optional ? !dirty.current : prices.some((p) => p.valor_unitario <= 0) || !proposal)}
+            disabled={busy || (optional ? false : prices.some((p) => p.valor_unitario <= 0) || !proposal)}
             onClick={async () => {
               setBusy(true);
               try {

@@ -3,7 +3,7 @@ import autoTable from "jspdf-autotable";
 import { resolverFilialFiscal } from "@/lib/filiais-fiscais";
 import { MOTORMAC_LOGO_PNG_BASE64, MOTORMAC_LOGO_SIZE } from "@/lib/purchase-order-logo";
 import { type LotPrice } from "@/lib/quotation-lots";
-import { freteDiscriminado } from "@/lib/supplier-freight";
+import { fretePedido } from "@/lib/supplier-freight";
 
 export type PurchaseOrderCard = {
   title: string;
@@ -112,13 +112,14 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
     ["Comprador", [card.buyer_name || "", card.comprador_email || ""].filter(Boolean).join(" · ") || "—"],
   ], 36);
 
-  const total = parseBRL(vencedor?.valor);
   const isFrete = (card as { kind?: string }).kind === "frete" || !!data.cidadeOrigem;
   const itens = Array.isArray(data.itens) ? (data.itens as Record<string, unknown>[]) : [];
   const lotSupplier = Array.isArray(card.suppliers) ? (card.suppliers as Record<string, unknown>[]).find(s => s['chosen'] === true) : null;
   const lotPrices = Array.isArray(lotSupplier?.['itens_lote']) ? lotSupplier['itens_lote'] as LotPrice[] : [];
-  // Frete do mapa comparativo já está dentro do total: discrimina sem somar de novo.
-  const frete = isFrete ? 0 : freteDiscriminado(vencedor?.valor ?? "", vencedor?.frete, itens.length ? itens.map((_, i) => lotPrices[i]?.valor_total ?? 0) : []) / 100;
+  // Frete do mapa comparativo compõe o total; se o valor gravado for só a soma dos itens, é somado aqui.
+  const fp = isFrete ? null : fretePedido(vencedor?.valor ?? "", vencedor?.frete, itens.length ? itens.map((_, i) => lotPrices[i]?.valor_total ?? 0) : []);
+  const frete = (fp?.frete ?? 0) / 100;
+  const total = fp ? fp.total / 100 : parseBRL(vencedor?.valor);
   const produtos = total - frete;
   const dataBR = (v: unknown) => { const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v ?? ""); };
 

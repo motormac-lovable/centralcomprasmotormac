@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ajustarTotalPorFrete, centavos, freteDiscriminado, totalComFrete, totalItensComFrete } from "./supplier-freight";
+import { ajustarTotalPorFrete, centavos, fretePedido, totalComFrete, totalItensComFrete } from "./supplier-freight";
 
 describe("frete no mapa comparativo", () => {
   it("frete compõe o total do pedido", () => {
@@ -15,12 +15,14 @@ describe("frete no mapa comparativo", () => {
     expect(totalItensComFrete(2404.4, "R$ 20,00")).toBe("2424.40");
     expect(totalItensComFrete(2404.4, undefined)).toBe("2404.40");
   });
-  it("pedido discrimina o frete quando itens + frete fecham o total", () => {
-    expect(freteDiscriminado("2424.40", "R$ 20,00", [2000, 404.4])).toBe(2000);
-    expect(freteDiscriminado("R$ 1.150,00", "R$ 150,00")).toBe(15000);
+  it("pedido discrimina o frete que já está dentro do total", () => {
+    expect(fretePedido("2424.40", "R$ 20,00", [2000, 404.4])).toEqual({ frete: 2000, total: 242440 });
+    expect(fretePedido("R$ 1.150,00", "R$ 150,00")).toEqual({ frete: 15000, total: 115000 });
   });
-  it("pedido não discrimina frete ausente ou que não fecha com o total", () => {
-    expect(freteDiscriminado("2404.40", "R$ 20,00", [2000, 404.4])).toBe(0);
-    expect(freteDiscriminado("R$ 100,00", "R$ 0,00")).toBe(0);
+  it("pedido soma o frete quando o valor gravado é só a soma dos itens", () => {
+    expect(fretePedido("R$ 2.407,90", "R$ 20,00", [2000, 407.9])).toEqual({ frete: 2000, total: 242790 });
+  });
+  it("pedido sem frete mantém o total", () => {
+    expect(fretePedido("R$ 100,00", "R$ 0,00", [100])).toEqual({ frete: 0, total: 10000 });
   });
 });
