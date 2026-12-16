@@ -32,7 +32,7 @@
 - New-request forms are disabled per hostname via browser-safe src/lib/request-host.ts (Hub, FormShell, createCard); only the public Lovable host is listed so the internal compras.motormac.local install and Kanban/approvals stay fully active.
 - Material→buyer reassignment lives in public.material_buyer_overrides (admin/owner write) and material_buyer_suggestions (buyers propose, admin approves); getCompradoraByCodigo consults overrides loaded via material-buyers.ts before the Apollo sheet, so the spreadsheet stays the untouched default.
 - Sectoral: sectoral_material_flags + sectoral.ts + validate_sectoral_flow trigger; all-sectoral view only via isSectoralSupportAccount, never the role.
-- Supplier.frete is inside Supplier.valor (supplier-freight.ts); every writer of valor (map, item prices) must add it back and the PC PDF itemizes it without re-adding, so totals match the approved amount.
+- Supplier.frete is inside Supplier.valor (supplier-freight.ts): valor writers re-add it; the PC PDF itemizes it.
 - Lots reuse cards and approval RPC to preserve rules.
 - comprador_setorial counts as buyer in has_role and isBuyer; only material group differs.
 - Requester-only 30-day history window: history-window.ts.
