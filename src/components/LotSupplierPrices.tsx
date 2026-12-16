@@ -3,6 +3,7 @@ import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { calculateLotPrices, lotItems, type LotPrice } from "@/lib/quotation-lots";
 import type { Supplier, Attachment } from "@/lib/cards";
+import { centavos, formatarBRL, totalItensComFrete } from "@/lib/supplier-freight";
 type LotSupplier = Supplier & { itens_lote?: LotPrice[]; proposta_path?: string };
 export function LotSupplierPrices({
   data,
@@ -71,7 +72,10 @@ function SupplierPrices({
     <article className="border rounded-lg p-3 space-y-3">
       <div className="flex justify-between flex-wrap gap-2 text-sm">
         <strong>{supplier.fornecedor}</strong>
-        <span>{total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
+        <span>
+          {total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          {centavos(supplier.frete) > 0 && <span className="text-muted-foreground"> + frete {formatarBRL(centavos(supplier.frete))}</span>}
+        </span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
@@ -157,7 +161,7 @@ function SupplierPrices({
                 if (optional) {
                   const complete = prices.every((p) => p.valor_unitario > 0);
                   const filled = prices.some((p) => p.valor_unitario > 0);
-                  const next = { ...supplier, valor: complete ? total.toFixed(2) : supplier.valor } as LotSupplier;
+                  const next = { ...supplier, valor: complete ? totalItensComFrete(total, supplier.frete) : supplier.valor } as LotSupplier;
                   if (filled) next.itens_lote = prices; else delete next.itens_lote;
                   await onChange(next);
                   dirty.current = false;
@@ -165,7 +169,7 @@ function SupplierPrices({
                 }
                 await onChange({
                   ...supplier,
-                  valor: total.toFixed(2),
+                  valor: totalItensComFrete(total, supplier.frete),
                   itens_lote: prices,
                   proposta_path: proposal,
                 } as LotSupplier);

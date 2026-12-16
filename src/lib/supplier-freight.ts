@@ -20,3 +20,22 @@ export function totalComFrete(produtos: string, frete: string): string {
 export function ajustarTotalPorFrete(valorAtual: string, freteAnterior: string | undefined, novoFrete: string): string {
   return formatarBRL(centavos(valorAtual) - centavos(freteAnterior) + centavos(novoFrete));
 }
+
+/** Total gravado ao salvar valores por item: soma dos itens + frete já informado no fornecedor. */
+export function totalItensComFrete(totalItens: number, frete: string | undefined | null): string {
+  return ((Math.round(totalItens * 100) + centavos(frete)) / 100).toFixed(2);
+}
+
+/**
+ * Frete (em centavos) a discriminar no Pedido de Compra. Retorna 0 quando não há frete,
+ * quando ele não cabe no total ou quando os valores por item (todos preenchidos) somados
+ * ao frete não fecham com o total — caso de registros antigos em que o frete foi perdido.
+ */
+export function freteDiscriminado(total: string, frete: string | undefined | null, totaisItens: number[] = []): number {
+  const f = centavos(frete);
+  const t = centavos(total);
+  if (f <= 0 || f > t) return 0;
+  const completos = totaisItens.length > 0 && totaisItens.every((v) => v > 0);
+  if (completos && Math.abs(totaisItens.reduce((s, v) => s + Math.round(v * 100), 0) + f - t) > 1) return 0;
+  return f;
+}

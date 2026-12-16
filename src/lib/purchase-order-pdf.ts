@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import { resolverFilialFiscal } from "@/lib/filiais-fiscais";
 import { MOTORMAC_LOGO_PNG_BASE64, MOTORMAC_LOGO_SIZE } from "@/lib/purchase-order-logo";
 import { type LotPrice } from "@/lib/quotation-lots";
+import { freteDiscriminado } from "@/lib/supplier-freight";
 
 export type PurchaseOrderCard = {
   title: string;
@@ -19,7 +20,7 @@ export type PurchaseOrderCard = {
   comprador_email?: string | null;
 };
 
-export type FornecedorVencedor = { nome: string; cnpj: string; email: string; valor: string; condicao: string; prazo: string; observacao: string; telefone: string };
+export type FornecedorVencedor = { nome: string; cnpj: string; email: string; valor: string; condicao: string; prazo: string; observacao: string; telefone: string; frete: string };
 
 /** Helvetica do PDF só cobre Latin-1: troca setas/aspas tipográficas para evitar caracteres quebrados. */
 export function textoPdf(v: unknown): string {
@@ -52,6 +53,7 @@ export function fornecedorVencedor(suppliers: unknown): FornecedorVencedor | nul
     prazo: String(w.prazo ?? w.prazo_entrega ?? "").trim(),
     observacao: String(w.observacao ?? w.observacoes ?? "").trim(),
     telefone: String(w.telefone ?? "").trim(),
+    frete: String(w.frete ?? ""),
   };
 }
 
@@ -112,6 +114,12 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
 
   const total = parseBRL(vencedor?.valor);
   const isFrete = (card as { kind?: string }).kind === "frete" || !!data.cidadeOrigem;
+  const itens = Array.isArray(data.itens) ? (data.itens as Record<string, unknown>[]) : [];
+  const lotSupplier = Array.isArray(card.suppliers) ? (card.suppliers as Record<string, unknown>[]).find(s => s['chosen'] === true) : null;
+  const lotPrices = Array.isArray(lotSupplier?.['itens_lote']) ? lotSupplier['itens_lote'] as LotPrice[] : [];
+  // Frete do mapa comparativo já está dentro do total: discrimina sem somar de novo.
+  const frete = isFrete ? 0 : freteDiscriminado(vencedor?.valor ?? "", vencedor?.frete, itens.length ? itens.map((_, i) => lotPrices[i]?.valor_total ?? 0) : []) / 100;
+  const produtos = total - frete;
   const dataBR = (v: unknown) => { const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v ?? ""); };
 
   y = bloco("DADOS DO FORNECEDOR VENCEDOR", [
@@ -123,6 +131,7 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
 
   y = bloco("CONDIÇÕES COMERCIAIS", [
     ["Valor total da compra", total ? `R$ ${brl(total)}` : "—"],
+    ...(frete > 0 ? [["Frete (incluso no total)", `R$ ${brl(frete)}`] as [string, string]] : []),
     ["Condição de pagamento", vencedor?.condicao || "—"],
     ["Prazo de entrega", vencedor?.prazo || "—"],
     ["Observações", vencedor?.observacao || "—"],
@@ -167,14 +176,11 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
   }
 
-  const itens = Array.isArray(data.itens) ? (data.itens as Record<string, unknown>[]) : [];
-  const lotSupplier = Array.isArray(card.suppliers) ? (card.suppliers as Record<string, unknown>[]).find(s => s['chosen'] === true) : null;
-  const lotPrices = Array.isArray(lotSupplier?.['itens_lote']) ? lotSupplier['itens_lote'] as LotPrice[] : [];
   const descFrete = isFrete ? `Serviço de frete: ${textoPdf(data.cidadeOrigem) || "origem"} -> ${textoPdf(data.cidadeDestino) || "destino"}` : "";
   const linhas = itens.length
     ? itens.map((it, i) => {
         const qtd = parseBRL(it.quantidade) || 0;
-        const unico = itens.length === 1 && total > 0 && qtd > 0;
+        const unico = itens.length === 1 && produtos > 0 && qtd > 0;
         const nome = textoPdf(it.material ?? it.descricao ?? it.servico) || "—";
         const cod = textoPdf(it.codigo);
         return [
@@ -182,11 +188,12 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
           cod ? `${nome} (cód. ${cod})` : nome,
           qtd ? qtd.toLocaleString("pt-BR") : textoPdf(it.quantidade) || "—",
           textoPdf(it.unidadeMedida ?? it.unidade_medida) || "UN",
-          (lotPrices[i]?.valor_unitario ?? 0) > 0 ? brl(lotPrices[i]?.valor_unitario ?? 0) : unico ? brl(total / qtd) : "—",
-          (lotPrices[i]?.valor_unitario ?? 0) > 0 ? brl(lotPrices[i]?.valor_total ?? 0) : unico ? brl(total) : "—",
+          (lotPrices[i]?.valor_unitario ?? 0) > 0 ? brl(lotPrices[i]?.valor_unitario ?? 0) : unico ? brl(produtos / qtd) : "—",
+          (lotPrices[i]?.valor_unitario ?? 0) > 0 ? brl(lotPrices[i]?.valor_total ?? 0) : unico ? brl(produtos) : "—",
         ];
       })
-    : [["1", descFrete || textoPdf(card.title), "1", isFrete ? "SERV" : "UN", total ? brl(total) : "—", total ? brl(total) : "—"]];
+    : [["1", descFrete || textoPdf(card.title), "1", isFrete ? "SERV" : "UN", produtos ? brl(produtos) : "—", produtos ? brl(produtos) : "—"]];
+  if (frete > 0) linhas.push([String(linhas.length + 1), "Frete / Transporte", "1", "SERV", brl(frete), brl(frete)]);
 
   autoTable(doc, {
     startY: y,
