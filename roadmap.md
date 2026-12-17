@@ -32,3 +32,6 @@
 - [x] Liberar recebimento ao Comprador Oficial em qualquer compra e ao Setorial nas próprias/responsáveis; 167 testes passaram, incluindo autorização do servidor e protocolo simulado. Tabela existente conferida no navegador com Proprietário; nenhum recebimento ou protocolo real criado.
 
 - [x] Retirar o campo XML e sua exigência no recebimento; 172 testes passaram, incluindo recebimento e chamada automática simulada sem XML. Campo ausente conferido no Kanban; nenhum recebimento nem protocolo real enviado.
+
+- [x] Corrigir abertura e download de NF/boleto: ambos conferidos no navegador com arquivos simulados; 187 testes passaram. Migração 0019 aplica escopo literal de comprador oficial, admin/proprietário amplos e setorial próprio/responsável; consultas com registros temporários conferidas, registros removidos. Sessões reais de comprador/setorial/admin não exercitadas.
+- [ ] Conferir documentos no servidor interno — depende da instalação da atualização e da migração 0019.

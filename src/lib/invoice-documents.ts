@@ -66,3 +66,35 @@ export async function signInvoiceFile(
 export async function removeInvoiceFile(path: string): Promise<void> {
   await supabase.storage.from(INVOICE_BUCKET).remove([path]);
 }
+
+/** Called directly from a click: reserve the preview tab before requesting its URL. */
+export async function openInvoiceFile(path: string, name: string, download: boolean): Promise<void> {
+  const preview = download ? null : window.open("about:blank", "_blank");
+  if (!download && !preview) throw new Error("Permita a abertura de abas no navegador para visualizar o documento.");
+  if (preview) preview.opener = null;
+  try {
+    const url = await signInvoiceFile(path);
+    if (!url) throw new Error("Não foi possível gerar o link do arquivo. Verifique sua permissão de acesso.");
+    if (preview) {
+      preview.location.replace(url);
+      return;
+    }
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Não foi possível baixar o documento. Tente novamente.");
+    const blobUrl = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    try {
+      link.href = blobUrl;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+    } finally {
+      link.remove();
+      // Allow the browser to start consuming the file before releasing its bytes.
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    }
+  } catch (error) {
+    preview?.close();
+    throw error;
+  }
+}

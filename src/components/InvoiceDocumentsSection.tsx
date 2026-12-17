@@ -8,7 +8,7 @@ import {
   INVOICE_MAX_SIZE_MB,
   getFaturamento,
   removeInvoiceFile,
-  signInvoiceFile,
+  openInvoiceFile,
   uploadInvoiceFiles,
   type Faturamento,
   type InvoiceFile,
@@ -29,21 +29,10 @@ function fmtSize(bytes: number) {
 }
 
 async function openFile(path: string, name: string, download: boolean) {
-  const url = await signInvoiceFile(path, download ? name : false);
-  if (!url) {
-    toast.error("Não foi possível gerar o link do arquivo.");
-    return;
-  }
-  if (download) {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } else {
-    window.open(url, "_blank", "noopener,noreferrer");
+  try {
+    await openInvoiceFile(path, name, download);
+  } catch (error) {
+    toast.error(translateError(error, "Não foi possível abrir o documento."));
   }
 }
 

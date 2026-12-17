@@ -134,6 +134,13 @@
       "when": 1797255120944,
       "tag": "0018_sectoral_buyer_equals_buyer",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797544048213,
+      "tag": "0019_invoice_document_read_scope",
+      "breakpoints": true
     }
   ]
 }
