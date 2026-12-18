@@ -175,8 +175,11 @@ export function DadosPagamentoSection({ card, editable, onChanged, boletosSlot }
           <input type="checkbox" checked={parc} onChange={(e) => togglePar(e.target.checked)} className="h-4 w-4" />
           Pagamento parcelado?
         </label>
-        {c === "Boleto" && boletosSlot && <div className="md:col-span-3">{boletosSlot}</div>}
+      </fieldset>
 
+      {c === "Boleto" && boletosSlot && <div>{boletosSlot}</div>}
+
+      <fieldset disabled={ro} className="grid gap-3 md:grid-cols-3">
         {!parc && <Field label="Data de vencimento" required>
           <input aria-label="Data de vencimento" type="date" className={inputCls} value={d.data_vencimento ?? ""}
             onChange={(e) => set("data_vencimento", e.target.value)} />
