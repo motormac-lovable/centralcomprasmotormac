@@ -155,7 +155,7 @@ function RootComponent() {
         <Layout>
           <Outlet />
         </Layout>
-        <Toaster position="top-right" richColors closeButton />
+        <Toaster position="bottom-right" richColors closeButton visibleToasts={4} />
       </AuthProvider>
     </QueryClientProvider>
   );

@@ -14,6 +14,7 @@ import { COMPLEMENTARY_MAX_FILES, COMPLEMENTARY_MAX_SIZE_MB, countExistingFiles 
 import { RequestDetailsModal, type DetailCard } from "@/components/RequestDetailsModal";
 import { compradorResponsavel, podeRegistrarRecebimento } from "@/lib/recebimento";
 import { RecebimentoButtons, recebimentoCellStyle } from "@/components/RecebimentoCell";
+import { UnreadBadge } from "@/components/UnreadBadge";
 import { rotuloPedido } from "@/lib/purchase-order-number";
 import { orderLotHistory, splitParent, lotInfo } from "@/lib/quotation-lots";
 
@@ -24,10 +25,11 @@ function MessageButton({ cardId }: { cardId: string }) {
       search={{ solicitacaoId: cardId }}
       title="Enviar mensagem ao comprador responsável"
       aria-label="Enviar mensagem ao comprador responsável"
-      className="inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition"
+      className="relative inline-flex items-center gap-1.5 rounded-md border border-input bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition"
     >
       <MessageSquare className="h-3.5 w-3.5" />
       Mensagem
+      <UnreadBadge cardId={cardId} className="absolute -top-2 -left-2 ring-2 ring-background" />
     </Link>
   );
 }

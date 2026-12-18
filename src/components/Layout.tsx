@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { History, LayoutGrid, BarChart3, Trello, ShieldCheck, LogIn, LogOut, UserPlus, Code2, ClipboardList, CheckSquare, MessagesSquare , FileCheck2 } from "lucide-react";
+import { History, LayoutGrid, BarChart3, Trello, ShieldCheck, LogIn, LogOut, UserPlus, Code2, ClipboardList, CheckSquare, MessagesSquare , FileCheck2, BellRing } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import logoAsset from "../assets/logo-motormac.png.asset.json";
 import { useAuth } from "@/lib/auth-context";
@@ -10,6 +10,7 @@ import { DIRETORIA_EMAIL } from "@/lib/contratos";
 
 import { useNavBadges } from "@/hooks/useNavBadges";
 import { useToastNotifications } from "@/hooks/useToastNotifications";
+import { useBrowserNotifications } from "@/hooks/useBrowserNotifications";
 import { markVisit, type VisitKey } from "@/lib/last-visits";
 
 // Rotas que NÃO exigem autenticação. Qualquer outra rota redireciona para /auth.
@@ -34,6 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { minhasCount, aprovacoesCount, adminCount, historicoCount, mensagensCount } = useNavBadges();
   useToastNotifications();
+  const alertas = useBrowserNotifications();
 
   // Marca visita para limpar o badge assim que a tela é aberta.
   useEffect(() => {
@@ -175,6 +177,16 @@ export function Layout({ children }: { children: ReactNode }) {
               </NavLink>
             )}
 
+            {user && alertas.canAsk && (
+              <button
+                onClick={alertas.request}
+                title="Ativar alertas no navegador"
+                aria-label="Ativar alertas no navegador"
+                className="inline-flex shrink-0 items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <BellRing className="h-4 w-4" />
+              </button>
+            )}
             {user && <ProfileMenu />}
             {user ? (
               <button

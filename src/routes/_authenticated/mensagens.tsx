@@ -4,11 +4,11 @@ import { Inbox, Loader2, Lock, MessagesSquare, Search, Send } from "lucide-react
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { useUnreadMap } from "@/hooks/useUnreadMessages";
+import { markCardRead, setOpenChat } from "@/lib/unread-messages";
 import {
   buyerLabel,
   formatMessageDate,
-  markConversationRead,
-  markConversationsRead,
   sendCardMessage,
   type CardMessage,
 } from "@/lib/messages";
@@ -55,6 +55,7 @@ function MensagensPage() {
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
   const [phone, setPhone] = useState("");
+  const unreadMap = useUnreadMap();
 
   const buyerOnly = isBuyer && !isAdmin && !isOwner;
 
@@ -142,7 +143,6 @@ function MensagensPage() {
         lastAt: r.created_at,
       };
       c.messages.push(r);
-      if (!r.read_at && r.sender_id !== user?.id) c.unread += 1;
       if (r.created_at > c.lastAt) c.lastAt = r.created_at;
       map.set(r.card_id, c);
     }
@@ -157,6 +157,8 @@ function MensagensPage() {
         lastAt: new Date().toISOString(),
       });
     }
+    // Não lidas do usuário logado (card_message_reads), nunca um estado global da mensagem.
+    for (const c of map.values()) c.unread = unreadMap.get(c.cardId) ?? 0;
     const list = [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
     if (solicitacaoId) return list;
     const q = query.trim().toLowerCase();
@@ -168,42 +170,24 @@ function MensagensPage() {
         (c.buyer ?? "").toLowerCase().includes(q) ||
         c.messages.some((m) => m.body.toLowerCase().includes(q) || m.sender_name.toLowerCase().includes(q)),
     );
-  }, [rows, query, buyerOnly, fullName, user?.id, solicitacaoId, lockedCard]);
+  }, [rows, query, buyerOnly, fullName, user?.id, solicitacaoId, lockedCard, unreadMap]);
 
   const active = solicitacaoId
     ? conversations.find((c) => c.cardId === solicitacaoId) ?? null
     : conversations.find((c) => c.cardId === activeId) ?? conversations[0] ?? null;
 
-  // A conversa aberta é marcada como lida imediatamente.
+  // Abrir a conversa grava a leitura SOMENTE deste usuário e zera o contador dele na hora.
+  // As demais conversas mantêm o contador até serem abertas.
+  const activeCardId = active?.cardId ?? null;
+  const activeUnread = active?.unread ?? 0;
   useEffect(() => {
-    if (!active || !user?.id || active.unread === 0) return;
-    const cardId = active.cardId;
-    const uid = user.id;
-    // Marca como lido de forma otimista (sem recarregar a lista inteira).
-    const now = new Date().toISOString();
-    setRows((prev) =>
-      prev.map((r) => (r.card_id === cardId && r.sender_id !== uid && !r.read_at ? { ...r, read_at: now } : r)),
-    );
-    void markConversationRead(cardId, uid);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.cardId, active?.unread, user?.id]);
-
-  // Visualização da tela: após alguns instantes, todas as conversas listadas são
-  // marcadas como lidas — o badge do menu some e só reaparece com mensagem nova.
-  const unreadCardIds = conversations.filter((c) => c.unread > 0).map((c) => c.cardId).join(",");
+    setOpenChat(activeCardId);
+    return () => setOpenChat(null);
+  }, [activeCardId]);
   useEffect(() => {
-    const uid = user?.id;
-    if (!uid || !unreadCardIds) return;
-    const ids = unreadCardIds.split(",");
-    const t = setTimeout(() => {
-      const now = new Date().toISOString();
-      setRows((prev) =>
-        prev.map((r) => (ids.includes(r.card_id) && r.sender_id !== uid && !r.read_at ? { ...r, read_at: now } : r)),
-      );
-      void markConversationsRead(ids, uid);
-    }, 1500);
-    return () => clearTimeout(t);
-  }, [unreadCardIds, user?.id]);
+    if (!activeCardId || !user?.id || activeUnread === 0) return;
+    void markCardRead(activeCardId, user.id);
+  }, [activeCardId, activeUnread, user?.id]);
 
   const submitReply = async () => {
     if (!active || !user?.id || !reply.trim() || sending) return;

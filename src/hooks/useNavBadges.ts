@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { DATA_DE_CORTE_PRODUCAO_ISO } from "@/lib/cutoff";
 import { getLastVisit, markVisit, type VisitKey } from "@/lib/last-visits";
 import { DIRETORIA_EMAIL } from "@/lib/contratos";
+import { useUnreadTotal } from "@/hooks/useUnreadMessages";
 
 
 export function useNavBadges() {
@@ -14,7 +15,8 @@ export function useNavBadges() {
   const [aprovacoesCount, setAprovacoesCount] = useState(0);
   const [adminCount, setAdminCount] = useState(0);
   const [historicoCount, setHistoricoCount] = useState(0);
-  const [mensagensCount, setMensagensCount] = useState(0);
+  // Mensagens: não lidas do próprio usuário; permanece até ele abrir a conversa.
+  const mensagensCount = useUnreadTotal();
 
   const showMinhas = (isSolicitante || isApprover) && !isBuyer && !isAdmin && !isAuditor;
   const isDirector = user?.email?.toLowerCase() === DIRETORIA_EMAIL;
@@ -133,21 +135,6 @@ export function useNavBadges() {
       } else if (!cancelled) {
         setHistoricoCount(0);
       }
-      // Mensagens — não lidas destinadas ao usuário (RLS já restringe o escopo)
-      if (uid) {
-        if (currentKey === "mensagens") {
-          if (!cancelled) setMensagensCount(0);
-        } else {
-          const { count } = await supabase
-            .from("card_messages")
-            .select("id", { count: "exact", head: true })
-            .is("read_at", null)
-            .neq("sender_id", uid);
-          if (!cancelled) setMensagensCount(count ?? 0);
-        }
-      } else if (!cancelled) {
-        setMensagensCount(0);
-      }
     };
 
 
@@ -157,7 +144,6 @@ export function useNavBadges() {
       .channel("nav-badges")
       .on("postgres_changes", { event: "*", schema: "public", table: "kanban_cards" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "buyer_applications" }, () => load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "card_messages" }, () => load())
       .subscribe();
 
     return () => {

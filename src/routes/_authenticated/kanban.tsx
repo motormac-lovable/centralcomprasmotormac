@@ -1,4 +1,5 @@
 import { CAMPOS_INTERNOS_CONTRATO, CAMPOS_OCULTOS_EXIBICAO, rotuloCampo, valorCampo } from "@/lib/card-fields";
+import { UnreadBadge } from "@/components/UnreadBadge";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -736,7 +737,10 @@ function CardView({ card, dragging = false, footerSlot }: { card: Card; dragging
         <span className="font-mono text-[11px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
           {lotInfo(card.data) ? card.title : `#${card.codigo_unico ?? "—"}`}
         </span>
-        <StatusTag card={card} />
+        <span className="flex items-center gap-1.5">
+          <UnreadBadge cardId={card.id} />
+          <StatusTag card={card} />
+        </span>
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1.5">
         <Icon className="h-3.5 w-3.5" />
@@ -1477,6 +1481,7 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
             >
               <MessageSquare className="h-4 w-4" />
               <span className="hidden sm:inline">Mensagem</span>
+              <UnreadBadge cardId={card.id} />
             </Link>
             {aplicaPedidoCompra(card) && <PedidoCompraActions card={card} />}
             <button onClick={onClose} className="text-muted-foreground hover:text-foreground">

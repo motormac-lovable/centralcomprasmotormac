@@ -88,6 +88,47 @@ export type Database = {
         }
         Relationships: []
       }
+      card_message_reads: {
+        Row: {
+          card_id: string
+          last_read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          last_read_at?: string
+          user_id: string
+        }
+        Update: {
+          card_id?: string
+          last_read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_message_reads_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "kanban_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_message_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_message_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       card_messages: {
         Row: {
           body: string
@@ -944,6 +985,15 @@ export type Database = {
       mark_profile_deleted: {
         Args: { _actor: string; _actor_name: string; _target: string }
         Returns: undefined
+      }
+      my_unread_message_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          buyer_name: string
+          card_id: string
+          i_sent: boolean
+          unread: number
+        }[]
       }
       quotation_parent_status: {
         Args: { _parent_id: string }

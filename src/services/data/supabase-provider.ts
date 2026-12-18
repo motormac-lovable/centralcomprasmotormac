@@ -98,12 +98,11 @@ export const supabaseDataProvider: DataProvider = {
     },
     markRead: async (cardIds, userId) => {
       if (cardIds.length === 0) return;
+      // Leitura individual: nunca altera a mensagem (o que apagaria o aviso dos demais usuários).
+      const now = new Date().toISOString();
       await supabase
-        .from("card_messages")
-        .update({ read_at: new Date().toISOString() })
-        .in("card_id", cardIds)
-        .is("read_at", null)
-        .neq("sender_id", userId);
+        .from("card_message_reads")
+        .upsert(cardIds.map((card_id) => ({ card_id, user_id: userId, last_read_at: now })), { onConflict: "card_id,user_id" });
     },
   },
 };
