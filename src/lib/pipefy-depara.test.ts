@@ -10,6 +10,12 @@ describe("De/Para Pipefy", () => {
     expect(setorPipefy("82")).toBe("Geradores");
     expect(setorPipefy("999")).toBeNull();
   });
+  it("oficinas e serviços regionais caem no setor Oficina; 2104 em Oficina Cummins", () => {
+    for (const dep of [76, 77, 78, 79, 80, 81, 116, 8]) expect(setorPipefy(dep)).toBe("Oficina");
+    expect(setorPipefy(182)).toBe("JCB");
+    expect(setorPipefy(155)).toBeNull();
+    expect(centroCustoPipefy("2104", "OFICINA").centro_de_custo).toBe("Oficina Cummins");
+  });
   it("empresa por empresa+unidade", () => {
     expect(empresaPipefy("DMMC", "Porto Alegre")?.opcao).toBe("2.1 MATRIZ");
     expect(empresaPipefy("SV Parts", "Chapecó")?.opcao).toBe("19.6 - SV PARTS CHAP/SC");

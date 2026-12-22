@@ -1,7 +1,7 @@
 /**
  * De/Para Central de Compras → formulário Pipefy (protocolo de documentos de pagamento).
  * Módulo puro e browser-safe: usado pela tela de Protocolo e pela server function.
- * Regras extraídas da planilha depara-pipefy-central-compras.xlsx validada pelo usuário.
+ * Regras extraídas da planilha depara-pipefy-central-compras.xlsx (versão 3) validada pelo usuário.
  */
 
 export type SetorPipefy =
@@ -24,7 +24,7 @@ const SETOR_POR_DEPARTAMENTO: [SetorPipefy, number[]][] = [
   ["Engenharia", [204, 299]],
   ["Compras", [250]],
   ["Segurança do trabalho", [205]],
-  ["Oficina", [2, 15, 42, 5, 142]],
+  ["Oficina", [2, 15, 42, 5, 142, 76, 77, 78, 79, 80, 81, 116, 8]],
   ["NEST", [198]],
   ["Administrativo", [46, 6, 90]],
 ];
@@ -69,7 +69,7 @@ const CC_PIPEFY: [string, string[]][] = [
   ["Peças Chigado", ["19503"]],
   ["Peças Cummins", ["2203", "2103", "2603", "2303", "2403", "2503", "2703", "19103", "19203", "19303", "19403"]],
   ["Peças JCB", ["2142", "2742", "2242", "2642"]],
-  ["Oficina Cummins", ["2604", "2504", "2704", "2507", "2404", "2607"]],
+  ["Oficina Cummins", ["2604", "2504", "2704", "2507", "2404", "2607", "2104"]],
   ["Oficina JCB", ["2143", "2743", "2643", "2243"]],
   ["Segurança do trabalho", ["2124", "2224", "2324", "2624", "2524", "2724", "2424", "19424", "19524", "19224", "19324", "19624"]],
   ["Geradores", ["2108", "2308", "2208", "2218", "12208"]],
