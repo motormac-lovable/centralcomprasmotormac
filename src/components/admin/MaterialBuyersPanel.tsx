@@ -8,6 +8,7 @@ import { MATERIAL_BUYER, MATERIAL_BUYERS } from "@/lib/apollo-buyers";
 import { classeMaterial } from "@/lib/apollo-classes";
 import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { translateError } from "@/lib/error-messages";
+import { sincronizarCompradorAbertas } from "@/lib/open-card-buyers";
 
 type Suggestion = {
   id: string; codigos: string[]; to_buyer: string; motivo: string | null;
@@ -21,7 +22,7 @@ const INDEX = MATERIAIS_APOLLO.map((m) => {
   return { ...m, categoria, grupo, chave: norm(`${m.codigo} ${m.descricao} ${categoria} ${grupo} ${MATERIAL_BUYER[m.codigo] ?? ""}`) };
 });
 
-/** Materiais por compradora: busca instantânea, reclassificação (Admin/Proprietário) e sugestões (Comprador). */
+/** Materiais por comprador: busca instantânea, reclassificação (Admin/Proprietário) e sugestões (Comprador). */
 export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
   const { fullName, user } = useAuth();
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -96,11 +97,16 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
       const { error } = await supabase.from("material_buyer_overrides").upsert(rows);
       if (error) throw error;
     }
+    // Cards em Solicitações Abertas com esses materiais passam ao novo comprador.
+    const antes = (c: string) => overrides[c] ?? MATERIAL_BUYER[c] ?? null;
+    const alvo = new Set(codigos);
+    const n = await sincronizarCompradorAbertas(codigos, antes, (c) => (alvo.has(c) ? buyer : antes(c)));
+    if (n > 0) toast.info(`${n} solicitação(ões) em Solicitações Abertas passaram para ${buyer}.`);
   };
 
   const executar = async () => {
     const codigos = Array.from(sel);
-    if (!codigos.length || !destino) { toast.error("Selecione materiais e a compradora de destino"); return; }
+    if (!codigos.length || !destino) { toast.error("Selecione materiais e o comprador de destino"); return; }
     setBusy(true);
     try {
       if (canManage) {
@@ -137,11 +143,11 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
 
   return (
     <section className="mt-10 rounded-xl border bg-card p-5">
-      <h2 className="text-lg font-semibold tracking-tight">Materiais por Compradora</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Materiais por Comprador</h2>
       <p className="text-sm text-muted-foreground mt-1">
         {canManage
-          ? "Busque materiais por qualquer palavra ou código, filtre por compradora e transfira individualmente ou em lote. As novas solicitações passam a usar a compradora definida aqui."
-          : "Consulte os materiais e sugira uma nova compradora. A mudança só vale depois de aprovada pelo Administrador."}
+          ? "Busque materiais por qualquer palavra ou código, filtre por comprador e transfira individualmente ou em lote. As novas solicitações passam a usar o comprador definido aqui, e as que estão em Solicitações Abertas são atualizadas na hora."
+          : "Consulte os materiais e sugira um novo comprador. A mudança só vale depois de aprovada pelo Administrador."}
       </p>
 
       {canManage && sugs.length > 0 && (
@@ -153,7 +159,7 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
                 <div className="min-w-0">
                   <div><b>{s.suggested_by_name ?? "Comprador"}</b> sugere passar {s.codigos.length} material(is) para <b>{s.to_buyer}</b></div>
                   <div className="text-xs text-muted-foreground truncate">
-                    {s.codigos.slice(0, 5).map((c) => `${c} - ${desc(c)} (hoje: ${atual(c) || "sem compradora"})`).join(" · ")}
+                    {s.codigos.slice(0, 5).map((c) => `${c} - ${desc(c)} (hoje: ${atual(c) || "sem comprador"})`).join(" · ")}
                     {s.codigos.length > 5 ? ` · +${s.codigos.length - 5}` : ""}
                   </div>
                   {s.motivo && <div className="text-xs italic">Motivo: {s.motivo}</div>}
@@ -171,13 +177,13 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
       <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px_200px]">
         <label className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por código, descrição, grupo, categoria ou compradora…"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por código, descrição, grupo, categoria ou comprador…"
             className="w-full rounded-md border bg-background py-2 pl-8 pr-3 text-sm" />
         </label>
         <select value={filtroBuyer} onChange={(e) => setFiltroBuyer(e.target.value)} className="rounded-md border bg-background px-2 py-2 text-sm">
-          <option value="">Todas as compradoras</option>
+          <option value="">Todos os compradores</option>
           {compradoras.map((b) => <option key={b} value={b}>{b}</option>)}
-          <option value="__sem">Sem compradora</option>
+          <option value="__sem">Sem comprador</option>
         </select>
         <select value={filtroSit} onChange={(e) => setFiltroSit(e.target.value)} className="rounded-md border bg-background px-2 py-2 text-sm">
           <option value="">Todas as situações</option>
@@ -192,13 +198,13 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
         {sel.size > 0 && <button onClick={() => setSel(new Set())} className="rounded-md border bg-background px-2 py-1 text-xs">Limpar seleção</button>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <select value={destino} onChange={(e) => setDestino(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm">
-            <option value="">Compradora de destino…</option>
+            <option value="">Comprador de destino…</option>
             {compradoras.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
           {!canManage && <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (opcional)" className="rounded-md border bg-background px-2 py-1 text-sm" />}
           <button disabled={busy || !sel.size || !destino} onClick={executar}
             className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">
-            <ArrowRightLeft className="h-3.5 w-3.5" /> {canManage ? "Transferir selecionados" : "Sugerir nova compradora"}
+            <ArrowRightLeft className="h-3.5 w-3.5" /> {canManage ? "Transferir selecionados" : "Sugerir novo comprador"}
           </button>
         </span>
       </div>
@@ -208,7 +214,7 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
           <thead className="sticky top-0 bg-muted text-left text-xs">
             <tr>
               <th className="w-8 p-2"><input type="checkbox" checked={todosSel} onChange={selTodos} aria-label="Selecionar todos os filtrados" /></th>
-              <th className="p-2">Código</th><th className="p-2">Descrição</th><th className="p-2">Compradora</th><th className="p-2">Situação</th>
+              <th className="p-2">Código</th><th className="p-2">Descrição</th><th className="p-2">Comprador</th><th className="p-2">Situação</th>
             </tr>
           </thead>
           <tbody>
@@ -232,10 +238,10 @@ export function MaterialBuyersPanel({ canManage }: { canManage: boolean }) {
                       <select value={atual(m.codigo)} disabled={busy}
                         onChange={async (e) => { setBusy(true); try { await aplicar([m.codigo], e.target.value); toast.success(`Material ${m.codigo} agora é de ${e.target.value}`); await reload(); } catch (err) { toast.error(translateError(err)); } finally { setBusy(false); } }}
                         className="rounded border bg-background px-1 py-0.5 text-xs">
-                        {!atual(m.codigo) && <option value="">Sem compradora</option>}
+                        {!atual(m.codigo) && <option value="">Sem comprador</option>}
                         {compradoras.map((b) => <option key={b} value={b}>{b}</option>)}
                       </select>
-                    ) : (atual(m.codigo) || "Sem compradora")}
+                    ) : (atual(m.codigo) || "Sem comprador")}
                   </td>
                   <td className="p-2 text-xs">
                     {pend ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Sugestão: {pend}</span>

@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { setMaterialBuyerOverrides } from "@/lib/apollo-buyers";
 
-/** Carrega as reclassificações de material→compradora e aplica ao mapa usado na atribuição. */
+/** Carrega as reclassificações de material→comprador e aplica ao mapa usado na atribuição. */
 export async function loadMaterialBuyerOverrides(): Promise<Record<string, string>> {
   const map: Record<string, string> = {};
   for (let from = 0; ; from += 1000) {

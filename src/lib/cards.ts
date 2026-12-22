@@ -5,7 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { getDataProvider } from "@/services/data/provider";
 import type { SolicitacaoCreateDTO } from "@/services/data/types";
 import { loadSectoralFlags, rotaSetorial } from "@/lib/sectoral";
-import { getCompradoraByCodigo, MATERIAL_BUYERS } from "@/lib/apollo-buyers";
+import { getCompradoraByCodigo } from "@/lib/apollo-buyers";
 import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { isCentroCustoValido } from "@/lib/centros-de-custo";
 
@@ -85,7 +85,7 @@ export async function createCard(input: {
   }
   // Regra de atribuição inicial do Comprador conforme a origem do formulário.
   let buyer_name: string | null = null;
-  let buyer_source: "materiais_apollo" | "rodizio_contratos" | "setorial" | null = null;
+  let buyer_source: "materiais_apollo" | "setorial" | null = null;
   let assigned_to: string | null = null;
 
   if (input.kind === "materiais") {
@@ -114,18 +114,9 @@ export async function createCard(input: {
       const b = getCompradoraByCodigo(it?.codigo);
       if (b) { buyer_name = b; buyer_source = "materiais_apollo"; break; }
     }
-  } else if (input.kind === "contratos") {
-    try {
-      const api = await getDataProvider();
-      const assigned = await api.solicitacoes.assignRotationBuyer(MATERIAL_BUYERS);
-      if (assigned) {
-        buyer_name = assigned;
-        buyer_source = "rodizio_contratos";
-      }
-    } catch { /* fallback silencioso: card sem comprador */ }
   }
 
-  // "compras" (peças) e "frete" iniciam sem comprador.
+  // "compras" (peças), "frete" e "contratos" iniciam sem comprador: quem movimenta o card assume.
 
   const initialObs: Array<{ at: string; author: string; text: string }> = [];
   if (buyer_name) {
@@ -135,8 +126,6 @@ export async function createCard(input: {
       author: "Sistema",
       text: buyer_source === "setorial"
         ? `👤 Compra Setorial atribuída automaticamente ao solicitante ${buyer_name} (todos os materiais autorizados).`
-        : buyer_source === "rodizio_contratos"
-        ? `👤 Campo Comprador atribuído automaticamente a ${buyer_name} pelo revezamento cíclico de contratos.`
         : `👤 Campo Comprador atribuído automaticamente a ${buyer_name} conforme mapeamento da base "Listas Materiais Apollo".`,
     });
   }

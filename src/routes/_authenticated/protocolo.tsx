@@ -43,7 +43,7 @@ function ProtocoloPage() {
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
     let q = supabase.from("kanban_cards").select("*")
-      .eq("status", "pedidos_gerados").gte("created_at", DATA_DE_CORTE_PRODUCAO_ISO)
+      .eq("status", "pedidos_gerados").neq("kind", "contratos").gte("created_at", DATA_DE_CORTE_PRODUCAO_ISO)
       .order("status_changed_at", { ascending: false });
     // Comprador Setorial: todos os pedidos que ele solicitou, setoriais ou comprados pelo time oficial.
     if (isSectoralOnly) {

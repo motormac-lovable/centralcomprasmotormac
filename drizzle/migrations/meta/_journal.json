@@ -155,6 +155,13 @@
       "when": 1797600792848,
       "tag": "0021_card_message_reads_server_time",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797981743506,
+      "tag": "0022_contract_sender_becomes_buyer",
+      "breakpoints": true
     }
   ]
 }
