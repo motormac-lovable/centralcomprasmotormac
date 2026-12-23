@@ -1,5 +1,5 @@
 // Comprador nativo dos cards em "Solicitações Abertas" (browser-safe).
-// Só atua nessa coluna: depois dela, quem movimenta o card assume a compra.
+// Reclassificação nativa só nessa coluna; desativação setorial inclui Em Cotação.
 import { supabase } from "@/integrations/supabase/client";
 import { isCardSetorial } from "@/lib/sectoral";
 
@@ -37,17 +37,20 @@ export function novoCompradorAberto(card: OpenCard, antes: BuyerLookup, depois: 
   return novo;
 }
 
-/** Material desativado para Compra Setorial: o card aberto que o contém volta ao time oficial. */
+const etapasDevolucaoSetorial = ["solicitacoes_abertas", "em_cotacao"] as const;
+
+/** Material desativado: cards em Solicitações Abertas ou Em Cotação voltam ao time oficial. */
 export function saiDoFluxoSetorial(card: OpenCard, desativados: Set<string>): boolean {
-  return abertoDeMateriais(card) && isCardSetorial(card.data) && codigosDoCard(card.data).some((c) => desativados.has(c));
+  return card.kind === "materiais" && etapasDevolucaoSetorial.some((etapa) => etapa === card.status)
+    && isCardSetorial(card.data) && codigosDoCard(card.data).some((c) => desativados.has(c));
 }
 
-async function cardsAbertos(): Promise<Array<OpenCard & { id: string }>> {
+async function cardsAbertos(etapas: readonly (typeof etapasDevolucaoSetorial)[number][] = ["solicitacoes_abertas"]): Promise<Array<OpenCard & { id: string }>> {
   const out: Array<OpenCard & { id: string }> = [];
   for (let from = 0; ; from += 500) {
     const { data, error } = await supabase.from("kanban_cards")
       .select("id,kind,status,buyer_name,data,observations")
-      .eq("status", "solicitacoes_abertas").eq("kind", "materiais")
+      .in("status", etapas).eq("kind", "materiais")
       .order("id").range(from, from + 499);
     if (error) throw error;
     out.push(...((data ?? []) as Array<OpenCard & { id: string }>));
@@ -77,11 +80,11 @@ export async function sincronizarCompradorAbertas(codigos: string[], antes: Buye
   return n;
 }
 
-/** Tira do fluxo setorial os cards abertos com material desativado e entrega ao comprador oficial do material. */
+/** Devolve cards abertos/em cotação ao comprador oficial, sem mudar a etapa. */
 export async function devolverSetoriaisAbertas(desativados: string[], lookup: BuyerLookup): Promise<number> {
   const set = new Set(desativados);
   let n = 0;
-  for (const card of await cardsAbertos()) {
+  for (const card of await cardsAbertos(etapasDevolucaoSetorial)) {
     if (!saiDoFluxoSetorial(card, set)) continue;
     const { tipo_fluxo: _removido, ...resto } = (card.data ?? {}) as Record<string, unknown>;
     const novo = compradorNativo(card.data, lookup);
@@ -89,7 +92,7 @@ export async function devolverSetoriaisAbertas(desativados: string[], lookup: Bu
       data: resto as never, buyer_name: novo, assigned_to: null,
       buyer_assigned_at: novo ? new Date().toISOString() : null,
       observations: comNota(card.observations, `🔁 Material desativado para Compra Setorial: solicitação encaminhada ao time de Compras${novo ? ` (comprador ${novo})` : ""}.`) as never,
-    }).eq("id", card.id).eq("status", "solicitacoes_abertas").select("id");
+    }).eq("id", card.id).eq("status", card.status === "em_cotacao" ? "em_cotacao" : "solicitacoes_abertas").select("id");
     if (error) throw error;
     n += data?.length ?? 0;
   }

@@ -48,10 +48,10 @@ export function SectoralMaterialsPanel() {
       }
       toast.success(`${codigos.length} material(is) ${autorizado ? "liberado(s)" : "bloqueado(s)"} para Compra Setorial.`);
       if (!autorizado) {
-        // Solicitações abertas com o material bloqueado saem do comprador setorial e vão ao time de Compras.
+        // Abertas e Em Cotação com material bloqueado passam ao Compras oficial, sem mudar a etapa.
         await loadMaterialBuyerOverrides().catch(() => undefined);
         const n = await devolverSetoriaisAbertas(codigos, getCompradoraByCodigo);
-        if (n > 0) toast.info(`${n} solicitação(ões) em Solicitações Abertas foram encaminhadas ao time de Compras.`);
+        if (n > 0) toast.info(`${n} solicitação(ões) em Solicitações Abertas ou Em Cotação foram encaminhadas ao time de Compras.`);
       }
       setSel(new Set());
       await reload();
@@ -67,7 +67,7 @@ export function SectoralMaterialsPanel() {
       <div>
         <h2 className="text-lg font-semibold">Materiais — Autorizações de Compra Setorial</h2>
         <p className="text-sm text-muted-foreground">
-          Materiais ligados podem ter a compra conduzida pelo próprio Comprador Setorial. Desligados seguem para o time de Compras, inclusive as solicitações que ainda estão em Solicitações Abertas. {aut.size} autorizados.
+          Materiais ligados podem ter a compra conduzida pelo próprio Comprador Setorial. Desligados seguem para o time de Compras, inclusive as solicitações em Solicitações Abertas ou Em Cotação. {aut.size} autorizados.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">

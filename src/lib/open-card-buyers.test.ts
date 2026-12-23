@@ -32,9 +32,17 @@ describe("material desativado para Compra Setorial", () => {
   it("card setorial aberto com o material desativado volta ao time oficial", () => {
     expect(saiDoFluxoSetorial(setorial, new Set(["20"]))).toBe(true);
   });
-  it("não mexe em cards sem o material, fora de Solicitações Abertas ou não setoriais", () => {
+  it("transfere também a compra setorial que já está Em Cotação", () => {
+    expect(saiDoFluxoSetorial({ ...setorial, status: "em_cotacao" }, new Set(["20"]))).toBe(true);
+  });
+  it("preserva etapas posteriores e contratos", () => {
+    for (const status of ["aguardando_aprovacao", "pedidos_gerados", "cotacoes_rejeitadas"]) {
+      expect(saiDoFluxoSetorial({ ...setorial, status }, new Set(["20"]))).toBe(false);
+    }
+    expect(saiDoFluxoSetorial({ ...setorial, kind: "contratos" }, new Set(["20"]))).toBe(false);
+  });
+  it("não mexe em cards sem o material desativado ou não setoriais", () => {
     expect(saiDoFluxoSetorial(setorial, new Set(["30"]))).toBe(false);
-    expect(saiDoFluxoSetorial({ ...setorial, status: "em_cotacao" }, new Set(["20"]))).toBe(false);
     expect(saiDoFluxoSetorial(card(), new Set(["10"]))).toBe(false);
   });
 });
