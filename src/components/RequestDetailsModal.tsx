@@ -9,7 +9,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { centroCustoLabel } from "@/lib/centros-de-custo";
 import { rotuloPedido } from "@/lib/purchase-order-number";
 import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
-import { splitParent, lotInfo } from "@/lib/quotation-lots";
+import { splitParent } from "@/lib/quotation-lots";
 import { Button } from "@/components/ui/button";
 import { generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
 import { pedidoCompraInfo } from "@/lib/purchase-order-number";
@@ -105,6 +105,7 @@ export function RequestDetailsModal({ card: initialCard, onClose }: { card: Deta
   const [card, setCard] = useState(initialCard);
   useEffect(() => setCard(initialCard), [initialCard]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [orderPreviewUrl, setOrderPreviewUrl] = useState<string | null>(null);
   const [quotationPreviewUrls, setQuotationPreviewUrls] = useState<Record<string, string>>({});
   const meta = STATUS_META[card.status];
   const items = extractItems(card.data);
@@ -121,6 +122,53 @@ export function RequestDetailsModal({ card: initialCard, onClose }: { card: Deta
     "";
   const observacao =
     (raw.observacoes as string) || (raw.observacao as string) || (raw.justificativa as string) || "";
+  const pedido = pedidoCompraInfo(card.data);
+  const compliance = (raw.compliance ?? {}) as Record<string, unknown>;
+  const justificativaComprador = compliance.justificativa_fornecedor_unico_comprador;
+  const comprador = typeof justificativaComprador === "string"
+    ? { texto: justificativaComprador }
+    : (justificativaComprador ?? {}) as { texto?: string; autor?: string; registrado_em?: string };
+  const aprovacao = (raw.aprovacao ?? {}) as Record<string, unknown>;
+  const justificativasAprovador = [
+    { label: "Maior custo", texto: aprovacao.justificativa_custo_maior, em: aprovacao.justificativa_custo_maior_em },
+    { label: "Cotação única", texto: aprovacao.justificativa_fornecedor_unico, em: aprovacao.justificativa_fornecedor_unico_em },
+  ].filter((entry) => typeof entry.texto === "string" && entry.texto.trim());
+
+  useEffect(() => () => {
+    if (orderPreviewUrl) URL.revokeObjectURL(orderPreviewUrl);
+  }, [orderPreviewUrl]);
+
+  const openOrder = async (download: boolean) => {
+    // Reserva a guia no clique para não depender de pop-ups após a consulta.
+    const preview = download ? null : window.open("about:blank", "_blank");
+    if (!download && !preview) {
+      toast.error("O navegador bloqueou a visualização. Permita abrir uma nova guia ou use Baixar.");
+      return;
+    }
+    if (preview) preview.opener = null;
+    setBusy("pedido");
+    try {
+      // A consulta usa a sessão do solicitante e as mesmas permissões existentes.
+      const { data: full, error } = await supabase.from("kanban_cards").select("*").eq("id", card.id).single();
+      const pc = pedidoCompraInfo(full?.data);
+      if (error || !full || !pc?.numero || full.kind === "contratos" || splitParent(full.data)) {
+        throw new Error("Não foi possível consultar o Pedido de Compra.");
+      }
+      const pdf = generatePurchaseOrderPDF(full, pc.numero, new Date(pc.gerado_em || full.status_changed_at || full.created_at));
+      if (download) {
+        pdf.save(nomeArquivoPedido(pc.numero));
+      } else if (preview) {
+        const url = URL.createObjectURL(pdf.output("blob"));
+        setOrderPreviewUrl(url);
+        preview.location.href = url;
+      }
+    } catch {
+      preview?.close();
+      toast.error("Não foi possível abrir o Pedido de Compra. Tente novamente.");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -237,12 +285,6 @@ export function RequestDetailsModal({ card: initialCard, onClose }: { card: Deta
 
         <div className="p-5 space-y-6">
           <QuotationLotsSummary card={card} onOpen={setCard}/>
-          {lotInfo(card.data) && pedidoCompraInfo(card.data)?.numero && <Button variant="outline" onClick={async()=>{
-            const {data:full,error}=await supabase.from('kanban_cards').select('*').eq('id',card.id).single();
-            const pc=pedidoCompraInfo(full?.data);
-            if(error||!full||!pc?.numero){toast.error('Não foi possível consultar o Pedido de Compra.');return;}
-            generatePurchaseOrderPDF(full,pc.numero,pc.gerado_em?new Date(pc.gerado_em):new Date(full.status_changed_at)).save(nomeArquivoPedido(pc.numero));
-          }}><Download className="size-4"/> Baixar Pedido de Compra (PDF)</Button>}
           {/* 1. Descrição da Compra */}
           <section>
             <h3 className="text-sm font-semibold mb-3">Descrição da Compra</h3>
@@ -429,6 +471,46 @@ export function RequestDetailsModal({ card: initialCard, onClose }: { card: Deta
                 ))}
               </ul>
             )}
+          </section>
+
+          {pedido?.numero && card.kind !== "contratos" && !splitParent(card.data) && (
+            <section aria-label="Pedido de Compra gerado">
+              <h3 className="text-sm font-semibold mb-3">Pedido de Compra gerado</h3>
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+                <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className="min-w-0 flex-1 text-sm font-mono">{pedido.numero}</span>
+                <Button size="sm" variant="outline" disabled={busy === "pedido"} onClick={() => openOrder(false)}>
+                  <Eye className="size-4" /> Visualizar
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy === "pedido"} onClick={() => openOrder(true)}>
+                  {busy === "pedido" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Baixar
+                </Button>
+              </div>
+            </section>
+          )}
+
+          <section aria-label="Justificativas da compra" className="space-y-3">
+            <div className="rounded-xl border bg-muted/20 p-4">
+              <h3 className="text-sm font-semibold mb-2">Justificativa do comprador</h3>
+              <p className="text-sm whitespace-pre-wrap">{comprador.texto?.trim() || "Nenhuma justificativa registrada pelo comprador."}</p>
+              {comprador.texto?.trim() && (comprador.autor || comprador.registrado_em) && (
+                <p className="text-xs text-muted-foreground mt-2">{[comprador.autor, comprador.registrado_em ? formatBR(comprador.registrado_em) : null].filter(Boolean).join(" · ")}</p>
+              )}
+            </div>
+            <div className="rounded-xl border bg-muted/20 p-4">
+              <h3 className="text-sm font-semibold mb-2">Justificativa do aprovador</h3>
+              {justificativasAprovador.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhuma justificativa registrada pelo aprovador.</p>
+              ) : justificativasAprovador.map((entry) => (
+                <div key={entry.label} className="mt-2">
+                  <p className="text-xs text-muted-foreground mb-1">{entry.label}</p>
+                  <p className="text-sm whitespace-pre-wrap">{String(entry.texto)}</p>
+                  {Boolean(aprovacao.aprovador || entry.em || aprovacao.aprovado_em) && (
+                    <p className="text-xs text-muted-foreground mt-2">{[aprovacao.aprovador, entry.em || aprovacao.aprovado_em ? formatBR(String(entry.em || aprovacao.aprovado_em)) : null].filter(Boolean).join(" · ")}</p>
+                  )}
+                </div>
+              ))}
+            </div>
           </section>
 
           {/* 5. Mapa Comparativo de Fornecedores */}

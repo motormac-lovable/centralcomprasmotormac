@@ -35,3 +35,5 @@
 
 - [x] Corrigir abertura e download de NF/boleto: ambos conferidos no navegador com arquivos simulados; 187 testes passaram. Migração 0019 aplica escopo literal de comprador oficial, admin/proprietário amplos e setorial próprio/responsável; consultas com registros temporários conferidas, registros removidos. Sessões reais de comprador/setorial/admin não exercitadas.
 - [ ] Conferir documentos no servidor interno — depende da instalação da atualização e da migração 0019.
+
+- [x] Exibir PC (visualizar/baixar PDF) e justificativas do comprador/aprovador abaixo de Anexos dos Orçamentos no Visualizar do histórico; cinco verificações no navegador com solicitante temporário e dados simulados, 12 testes passaram. Sem alterações de nomes, permissões ou compras reais.
