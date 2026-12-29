@@ -266,6 +266,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -295,6 +296,7 @@ export type Database = {
           attachments?: NonNullable<Json>
           buyer_assigned_at?: string | null
           buyer_name?: string | null
+          codigo_raiz?: string | null
           codigo_unico?: string | null
           created_at?: string
           data?: NonNullable<Json>
@@ -323,6 +325,7 @@ export type Database = {
           attachments?: NonNullable<Json>
           buyer_assigned_at?: string | null
           buyer_name?: string | null
+          codigo_raiz?: string | null
           codigo_unico?: string | null
           created_at?: string
           data?: NonNullable<Json>
@@ -681,6 +684,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -718,6 +722,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -759,6 +764,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -803,6 +809,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -840,6 +847,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -882,6 +890,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -919,6 +928,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -995,10 +1005,6 @@ export type Database = {
           unread: number
         }[]
       }
-      quotation_parent_status: {
-        Args: { _parent_id: string }
-        Returns: Database["public"]["Enums"]["card_status"]
-      }
       reject_kanban_card: {
         Args: { _card_id: string; _motivo: string }
         Returns: {
@@ -1008,6 +1014,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>
@@ -1054,6 +1061,7 @@ export type Database = {
           attachments: NonNullable<Json>
           buyer_assigned_at: string | null
           buyer_name: string | null
+          codigo_raiz: string | null
           codigo_unico: string | null
           created_at: string
           data: NonNullable<Json>

@@ -33,6 +33,6 @@
 - Material→buyer reassignment lives in public.material_buyer_overrides (admin/owner write) and material_buyer_suggestions (buyers propose, admin approves); getCompradoraByCodigo consults overrides loaded via material-buyers.ts before the Apollo sheet, so the spreadsheet stays the untouched default.
 - Sectoral: sectoral_material_flags + sectoral.ts + validate_sectoral_flow trigger; all-sectoral view only via isSectoralSupportAccount, never the role.
 - Supplier.frete is inside Supplier.valor (supplier-freight.ts): valor writers re-add it; the PC PDF itemizes it.
-- Lots reuse cards and approval RPC to preserve rules.
+- Lots are independent normal cards; no lot-only flow, one rule set.
 - comprador_setorial counts as buyer in has_role and isBuyer; only material group differs.
 - Requester-only 30-day history window: history-window.ts.

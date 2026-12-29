@@ -47,9 +47,8 @@ import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { ContractDataSections } from "@/components/ContractDetails";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { lotInfo, lotItems, splitParent, itemLotState, lotProgress } from "@/lib/quotation-lots";
-import { useLotFamily } from "@/lib/use-lot-family";
-import { criarLoteCotacao, enviarLoteAprovacao, descartarLoteCotacao } from "@/lib/quotation-lots.functions";
+import { lotInfo, lotItems, splitParent, podeCriarLote } from "@/lib/quotation-lots";
+import { criarLoteCotacao } from "@/lib/quotation-lots.functions";
 import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
 import { LotSupplierPrices } from "@/components/LotSupplierPrices";
 import { cardVisivelKanban, isCardSetorial, isSectoralSupportAccount } from "@/lib/sectoral";
@@ -485,7 +484,7 @@ function KanbanPage() {
                 label={col.label}
                 tone={col.tone}
                 bg={col.bg}
-                allCards={cards.filter((c) => cardVisivelKanban(c, { somenteSetorial, userId: user?.id ?? null, incluirSetoriais, verTodasSetoriais }) && c.status === col.id && !(lotInfo(c.data) && c.status === "em_cotacao"))}
+                allCards={cards.filter((c) => cardVisivelKanban(c, { somenteSetorial, userId: user?.id ?? null, incluirSetoriais, verTodasSetoriais }) && c.status === col.id)}
                 query={columnQueries[col.id]}
                 onQueryChange={(q) => setColumnQueries((prev) => ({ ...prev, [col.id]: q }))}
                 onOpen={setOpen}
@@ -591,7 +590,7 @@ function Column({
 
 function DraggableCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
   const { isAuditor, isApprover, isBuyer, isAdmin, isOwner, isSectoralBuyer } = useAuth();
-  const canDrag = (isSectoralBuyer && isCardSetorial(card.data) || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner))) && !splitParent(card.data) && !lotInfo(card.data);
+  const canDrag = (isSectoralBuyer && isCardSetorial(card.data) || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner))) && !splitParent(card.data);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: card.id, disabled: !canDrag });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [bidOpen, setBidOpen] = useState(false);
@@ -1101,26 +1100,16 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
   const card: Card = freshCard ?? cardProp;
   const Icon = iconFor[card.kind];
   const rawData = (card.data as Record<string, unknown>) ?? {};
-  const family = useLotFamily(card);
   const lot = lotInfo(rawData);
-  const isSplitParent = splitParent(rawData) || family.lots.length > 0 && !lot;
+  // Somente registros consolidados antigos (já em Pedidos Gerados) mantêm a marca de fracionamento.
+  const isSplitParent = splitParent(rawData);
   const multiItems = !lot && card.kind !== "contratos" && lotItems(rawData).length > 1;
-  const progress = lotProgress(lotItems(rawData).length, family.lots);
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
   const [lotBusy, setLotBusy] = useState(false);
   const createLot = useServerFn(criarLoteCotacao);
-  const sendLot = useServerFn(enviarLoteAprovacao);
-  const discardLot = useServerFn(descartarLoteCotacao);
-  const notifyLotApprovers = useServerFn(notifyApproversPending);
-  useEffect(() => {
-    const current = lot ? family.lots.find(l => l.child_id === cardProp.id)?.card : family.parent;
-    if (current?.id === cardProp.id) setFreshCard(current);
-  }, [family.parent, family.lots, cardProp.id]);
-  const itemSelection = (index: number) => {
-    const state = itemLotState(index, family.lots);
-    return <Checkbox aria-label={`Selecionar item ${index + 1} para lote`} disabled={!state.available || !canWriteKanban || card.status !== "em_cotacao" || !!family.error || family.loading || lotBusy} checked={state.available && selectedItems.includes(index)} onCheckedChange={checked => setSelectedItems(prev => checked ? [...prev, index] : prev.filter(i => i !== index))} />;
-  };
-  const itemState = (index: number) => { const state = itemLotState(index, family.lots); return <span className={`text-xs ${state.bought ? "text-protocol-success bg-protocol-success/10 rounded px-2 py-1 font-semibold inline-block" : "text-muted-foreground"}`}>{state.label}</span>; };
+  const itemSelection = (index: number) => (
+    <Checkbox aria-label={`Selecionar item ${index + 1} para lote`} disabled={!canWriteKanban || card.status !== "em_cotacao" || lotBusy} checked={selectedItems.includes(index)} onCheckedChange={checked => setSelectedItems(prev => checked ? [...prev, index] : prev.filter(i => i !== index))} />
+  );
   const itensSolicitados = Array.isArray(rawData.itens) ? (rawData.itens as ItemMaterial[]) : [];
   const COMPRAS_KEYS = ["cnpj", "peca", "operacao", "especificacao", "os", "partNumbers", "pecas", "dataEsperada"];
   const BLOCO_KEYS = ["nome", "telefone", "email", "unidade", "empresa", "centro_custo_codigo", "centro_custo_descricao", "tem_rateio", "rateio_arquivo"];
@@ -1151,9 +1140,9 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
   const EDITABLE_STATUSES: Status[] = ["solicitacoes_abertas", "em_cotacao"];
   const isLocked = !EDITABLE_STATUSES.includes(card.status);
   const readOnly = !canWriteKanban || isLocked;
-  const canEditItens = canWriteKanban && !isLocked && card.status === "em_cotacao" && !lot && !isSplitParent && !family.loading;
+  const canEditItens = canWriteKanban && !isLocked && card.status === "em_cotacao" && !isSplitParent;
   const canQuickReject =
-    canWriteKanban && !lot && !isSplitParent &&
+    canWriteKanban && !isSplitParent &&
     (card.status === "solicitacoes_abertas" || card.status === "em_cotacao");
   const statuses = useUserStatuses();
   const requesterLabel = decorateUserName(card.requester_name, card.requester_email, statuses);
@@ -1497,7 +1486,7 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
               <div>
                 <strong>Card em modo somente-leitura.</strong>{" "}
                 Após entrar em <em>Aguardando Aprovação</em>, os campos, fornecedores e anexos ficam bloqueados por governança.
-                {lot || isSplitParent ? "Acompanhe cada decisão e seus documentos nos lotes vinculados." : <>Para reajustar valores, mova o card de volta para <em>Em cotação</em>.</>}
+                {isSplitParent ? "Acompanhe cada decisão e seus documentos nos lotes vinculados." : <>Para reajustar valores, mova o card de volta para <em>Em cotação</em>.</>}
               </div>
             </div>
           )}
@@ -1780,7 +1769,6 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
           )}
 
           {/* ── Detalhes da solicitação de Peças ── */}
-          {multiItems && <section className="space-y-2"><p className="text-sm font-semibold">Atendido: {progress.bought} de {progress.total} itens ({progress.percent}% concluído)</p><progress aria-label="Progresso de atendimento" max={progress.total} value={progress.bought} className="w-full h-2 accent-primary"/>{family.error && <p className="text-destructive text-sm">{family.error}</p>}</section>}
           {card.kind === "compras" && (
             <section>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
@@ -1812,7 +1800,6 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
                           <th className="px-3 py-2 text-left">Part Number</th>
                           <th className="px-3 py-2 text-left">Descrição do Item</th>
                           <th className="px-3 py-2 text-left">Especificação Técnica</th>
-                          {multiItems && <th className="px-3 py-2 text-left">Atendimento</th>}
                           {canEditItens && <th className="px-3 py-2 w-12 text-center">Ações</th>}
                         </tr>
                       </thead>
@@ -1823,7 +1810,6 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
                             <td className="px-3 py-2 font-mono text-xs">{p.pn || "—"}</td>
                             <td className="px-3 py-2">{p.descricao || "—"}</td>
                             <td className="px-3 py-2 text-xs">{p.especificacao || "—"}</td>
-                            {multiItems && <td className="px-3 py-2">{itemState(i)}</td>}
                             {canEditItens && (
                               <td className="px-3 py-2 text-center">
                                 <button
@@ -1916,7 +1902,6 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
                         <th className="px-3 py-2 text-left">Descrição</th>
                         <th className="px-3 py-2 text-right">Qtd.</th>
                         <th className="px-3 py-2 text-left">Unidade</th>
-                        {multiItems && <th className="px-3 py-2 text-left">Atendimento</th>}
                         <th className="px-3 py-2 w-12 text-center">Ações</th>
                       </tr>
                     </thead>
@@ -1928,7 +1913,6 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
                           <td className="px-3 py-2">{it.material || "—"}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{it.quantidade || "—"}</td>
                           <td className="px-3 py-2">{it.unidadeMedida || "—"}</td>
-                          {multiItems && <td className="px-3 py-2">{itemState(i)}</td>}
                           <td className="px-3 py-2 text-center">
                             {canEditItens && (
                               <button
@@ -2040,13 +2024,13 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
 
 
           {/* ── Arquivos do solicitante (anexos originários do formulário) ── */}
-          {multiItems && card.status === "em_cotacao" && canWriteKanban && <Button disabled={lotBusy || family.loading || !!family.error || !selectedItems.some(i => itemLotState(i, family.lots).available)} onClick={async () => {
+          {multiItems && card.status === "em_cotacao" && canWriteKanban && <div className="space-y-1"><Button disabled={lotBusy || !podeCriarLote(lotItems(rawData).length, selectedItems)} onClick={async () => {
             setLotBusy(true);
-            try { const child = await createLot({data:{parentId:card.id,indices:selectedItems.filter(i => itemLotState(i, family.lots).available)}}); toast.success("Lote criado com os itens selecionados."); onOpenRelated(child); }
-            catch(e) { toast.error(translateError(e,"Não foi possível criar o lote.")); await family.refresh(); }
+            try { const child = await createLot({data:{parentId:card.id,indices:selectedItems}}); setSelectedItems([]); toast.success("Lote criado como card independente."); onOpenRelated(child); }
+            catch(e) { toast.error(translateError(e,"Não foi possível criar o lote.")); }
             finally { setLotBusy(false); }
-          }}><Plus className="size-4"/> Criar Lote de Cotação com Itens Selecionados</Button>}
-          {(isSplitParent || lot) && <QuotationLotsSummary card={card} onOpen={onOpenRelated}/>}
+          }}><Plus className="size-4"/> Criar Lote de Cotação com Itens Selecionados</Button><p className="text-xs text-muted-foreground">Os materiais selecionados saem desta solicitação e viram um card independente. Mantenha ao menos 1 material nesta solicitação.</p></div>}
+          <QuotationLotsSummary card={card} onOpen={onOpenRelated}/>
           <RequesterFilesSection rawData={rawData} />
 
 
@@ -2198,7 +2182,6 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
           {card.status !== "solicitacoes_abertas" && !isSplitParent && (
             <SuppliersTable
               suppliers={suppliers}
-              lot={!!lot}
               readOnly={readOnly}
               onChange={upsertSupplier}
               onDelete={deleteSupplier}
@@ -2206,21 +2189,11 @@ function CardModal({ card: cardProp, onClose, onMove, onOpenRelated }: { card: C
             />
           )}
 
-          {lot && <LotSupplierPrices data={rawData} suppliers={suppliers} attachments={attachments} readOnly={readOnly} onChange={upsertSupplier}/>}
-          {!lot && !isSplitParent && card.status !== "solicitacoes_abertas" && suppliers.length > 0 && lotItems(rawData).length > 1 && <LotSupplierPrices optional data={rawData} suppliers={suppliers} attachments={attachments} readOnly={readOnly} onChange={upsertSupplier}/>}
-          {lot && !readOnly && <div className="flex flex-wrap gap-2"><Button disabled={lotBusy} onClick={async()=>{
-            setLotBusy(true);
-            try { await sendLot({data:{childId:card.id}}); toast.success("Lote enviado para aprovação."); onClose(); void notifyLotApprovers({data:{cardId:card.id, departamento:typeof rawData.departamento === 'string' ? rawData.departamento : ''}}).catch(e=>console.error(translateError(e,"Falha ao notificar aprovadores do lote."))); }
-            catch(e) { toast.error(translateError(e,"Não foi possível enviar o lote.")); }
-            finally { setLotBusy(false); }
-          }}><Send className="size-4"/> Enviar Lote para Aprovação</Button><Button variant="outline" disabled={lotBusy} onClick={async()=>{
-            const motivo=window.prompt('Informe o motivo para descartar o rascunho do lote:');if(!motivo?.trim())return;
-            setLotBusy(true);try{await discardLot({data:{childId:card.id,motivo}});toast.success('Rascunho descartado; itens disponíveis para nova cotação.');onClose();}catch(e){toast.error(translateError(e,'Não foi possível descartar o lote.'));}finally{setLotBusy(false);}
-          }}><Trash2 className="size-4"/> Descartar rascunho</Button></div>}
+          {!isSplitParent && card.status !== "solicitacoes_abertas" && suppliers.length > 0 && lotItems(rawData).length > 1 && <LotSupplierPrices optional data={rawData} suppliers={suppliers} attachments={attachments} readOnly={readOnly} onChange={upsertSupplier}/>}
 
 
           {/* ── Avançar etapa (até "Aguardando Aprovação") ── */}
-          {card.kind !== "contratos" && !readOnly && !lot && !isSplitParent &&
+          {card.kind !== "contratos" && !readOnly && !isSplitParent &&
             (card.status === "solicitacoes_abertas" ||
               card.status === "em_cotacao") && (
             <AdvanceStageSection

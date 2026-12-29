@@ -53,40 +53,15 @@ export function lotItems(data: unknown): LotItem[] {
     };
   });
 }
-export type LinkedLot = {
-  item_indices: number[];
-  numero: number;
-  card: { status: string; data: unknown; suppliers: unknown };
-};
-export function itemLotState(index: number, lots: LinkedLot[]) {
-  const lot = lots.find(
-    (l) => l.item_indices.includes(index) && l.card.status !== "cotacoes_rejeitadas",
-  );
-  if (!lot) return { available: true, bought: false, label: "Disponível para cotação" };
-  if (lot.card.status === "pedidos_gerados") {
-    const raw = (lot.card.data ?? {}) as Record<string, unknown>;
-    const pc = (raw["pedido_compra"] ?? {}) as Record<string, unknown>;
-    const suppliers = Array.isArray(lot.card.suppliers)
-      ? (lot.card.suppliers as Record<string, unknown>[])
-      : [];
-    const winner = suppliers.find((s) => s["chosen"] === true);
-    return {
-      available: false,
-      bought: true,
-      label: `Comprado - ${pc["numero"] ? `PC #${pc["numero"]}` : "PC em emissão"} (${String(winner?.["fornecedor"] ?? "Fornecedor")})`,
-    };
-  }
-  return {
-    available: false,
-    bought: false,
-    label: `${lot.card.status === "aguardando_aprovacao" ? "Em aprovação" : "Em cotação"} (Lote #${lot.numero})`,
-  };
+/** Código exibido da solicitação: lotes mantêm "#CÓDIGO - Lote N" como rastro da solicitação original. */
+export function codigoSolicitacao(card: { codigo_unico?: string | null; data?: unknown }): string {
+  const info = lotInfo(card.data);
+  return info ? lotTitle(info) : `#${card.codigo_unico ?? "—"}`;
 }
-export function lotProgress(total: number, lots: LinkedLot[]) {
-  const bought = new Set(
-    lots.filter((l) => l.card.status === "pedidos_gerados").flatMap((l) => l.item_indices),
-  ).size;
-  return { bought, total, percent: total ? Math.round((bought / total) * 100) : 0 };
+/** Desmembramento exige ao menos 1 item selecionado e ao menos 1 item mantido na solicitação original. */
+export function podeCriarLote(totalItens: number, selecionados: number[]): boolean {
+  const validos = new Set(selecionados.filter((i) => Number.isInteger(i) && i >= 0 && i < totalItens));
+  return validos.size > 0 && validos.size < totalItens;
 }
 export function calculateLotPrices(items: LotItem[], values: number[]): LotPrice[] {
   return items.map((it, idx) => ({

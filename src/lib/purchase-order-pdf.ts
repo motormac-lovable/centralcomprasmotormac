@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { resolverFilialFiscal } from "@/lib/filiais-fiscais";
 import { MOTORMAC_LOGO_PNG_BASE64, MOTORMAC_LOGO_SIZE } from "@/lib/purchase-order-logo";
-import { type LotPrice } from "@/lib/quotation-lots";
+import { codigoSolicitacao, type LotPrice } from "@/lib/quotation-lots";
 import { fretePedido } from "@/lib/supplier-freight";
 
 export type PurchaseOrderCard = {
@@ -84,7 +84,7 @@ export function generatePurchaseOrderPDF(card: PurchaseOrderCard, numeroPedido: 
   doc.setFontSize(12).setTextColor(20, 20, 20);
   doc.text(`N° ${numeroPedido}`, W - M, 23, { align: "right" });
   doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(90, 90, 90);
-  doc.text(`Solicitação #${card.codigo_unico ?? "—"} · Emitido em ${formatDateBR(geradoEm)}`, W - M, 28, { align: "right" });
+  doc.text(`Solicitação ${codigoSolicitacao(card)} · Emitido em ${formatDateBR(geradoEm)}`, W - M, 28, { align: "right" });
   doc.setDrawColor(...red).setLineWidth(0.6).line(M, 32, W - M, 32);
 
   const bloco = (titulo: string, linhas: [string, string][], startY: number) => {

@@ -1,20 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateLotPrices,
-  itemLotState,
-  lotProgress,
+  codigoSolicitacao,
   lotTitle,
   orderLotHistory,
-  type LinkedLot,
+  podeCriarLote,
 } from "./quotation-lots";
 import { aplicaPedidoCompra } from "./purchase-order-number";
-const lots: LinkedLot[] = [
-  {
-    numero: 1,
-    item_indices: [0, 1, 2, 3, 4],
-    card: { status: "aguardando_aprovacao", data: {}, suppliers: [] },
-  },
-];
 describe("fracionamento sem alterar compras integrais", () => {
   it("emite pedidos somente nos lotes e compras normais, nunca duplicando no pai consolidado", () => {
     expect(
@@ -31,48 +23,22 @@ describe("fracionamento sem alterar compras integrais", () => {
       false,
     );
   });
-  it("reserva somente 5 de 20 itens e mantém os demais disponíveis", () => {
-    expect(itemLotState(4, lots).available).toBe(false);
-    expect(itemLotState(5, lots).available).toBe(true);
-    expect(lotProgress(20, lots)).toEqual({ bought: 0, total: 20, percent: 0 });
+  it("exige ao menos 1 material selecionado e ao menos 1 mantido na solicitação original", () => {
+    expect(podeCriarLote(3, [0])).toBe(true);
+    expect(podeCriarLote(3, [0, 1])).toBe(true);
+    expect(podeCriarLote(3, [])).toBe(false);
+    expect(podeCriarLote(3, [0, 1, 2])).toBe(false);
+    expect(podeCriarLote(2, [0, 0, 5])).toBe(true);
+    expect(podeCriarLote(1, [0])).toBe(false);
   });
-  it("marca 5 de 20 comprados após aprovação, com PC e fornecedor do lote", () => {
-    const approved = [
-      {
-        ...lots[0],
-        numero: 1,
-        item_indices: [0, 1, 2, 3, 4],
-        card: {
-          status: "pedidos_gerados",
-          data: { pedido_compra: { numero: "PC9312260001" } },
-          suppliers: [{ chosen: true, fornecedor: "Fornecedor X" }],
-        },
-      },
-    ];
-    expect(lotProgress(20, approved)).toEqual({ bought: 5, total: 20, percent: 25 });
-    expect(itemLotState(0, approved).label).toContain("PC #PC9312260001 (Fornecedor X)");
-  });
-  it("libera os itens de lote rejeitado", () => {
+  it("identifica o lote pelo código da solicitação original e mantém o código da solicitação normal", () => {
     expect(
-      itemLotState(0, [
-        {
-          numero: 1,
-          item_indices: [0],
-          card: { status: "cotacoes_rejeitadas", data: {}, suppliers: [] },
-        },
-      ]).available,
-    ).toBe(true);
-  });
-  it("conclui somente com 100% dos itens comprados", () => {
-    const full = [
-      {
-        numero: 1,
-        item_indices: [0, 1],
-        card: { status: "pedidos_gerados", data: {}, suppliers: [] },
-      },
-    ];
-    expect(lotProgress(2, full).percent).toBe(100);
-    expect(lotProgress(3, full).percent).toBe(67);
+      codigoSolicitacao({
+        codigo_unico: "12202661-L1",
+        data: { lote_cotacao: { parent_id: "p", codigo_pai: "12202661", numero: 1, total_itens: 2, indices: [0] } },
+      }),
+    ).toBe("#12202661 - Lote 1");
+    expect(codigoSolicitacao({ codigo_unico: "12202661", data: {} })).toBe("#12202661");
   });
   it("calcula valores por quantidade exclusiva de cada lote", () => {
     expect(

@@ -4,6 +4,7 @@ import { getRecebimento } from "@/lib/recebimento";
 import { translateError } from "@/lib/error-messages";
 import { enviarAnexoPipefy } from "@/lib/pipefy-attachments";
 import { getRateio } from "@/lib/rateio";
+import { lotInfo } from "@/lib/quotation-lots";
 
 const PIPEFY_PUBLIC_API = "https://app.pipefy.com/public_api";
 async function gql(query: string, variables: Record<string, unknown>) {
@@ -30,6 +31,13 @@ export async function executarProtocoloPipefy(admin: any, cardId: string, userId
       .eq("id", data.card_id).maybeSingle();
     if (!card) throw new Response("Solicitação não encontrada.", { status: 404 });
     if (card.status !== "pedidos_gerados") return { ok: false as const, pendencias: ["O card precisa estar em Pedidos Gerados."] };
+    // Lote sem rateio próprio usa o documento de rateio da solicitação original (mesmo arquivo, mesma pasta).
+    const raizId = lotInfo(card.data)?.parent_id;
+    if (raizId && !getRateio(card.data, card.kind)) {
+      const { data: raiz } = await admin.from("kanban_cards").select("kind, data").eq("id", raizId).maybeSingle();
+      const herdado = raiz ? getRateio(raiz.data, raiz.kind) : null;
+      if (herdado) card.data = { ...(card.data ?? {}), tem_rateio: true, rateio_arquivo: herdado };
+    }
     const d = (card.data ?? {}) as Record<string, any>;
     if (getRecebimento(card.data)?.status !== "confirmado") return { ok: false as const, pendencias: ["O protocolo só é feito após o solicitante confirmar o recebimento."] };
     if (d.protocolo_pipefy?.card_id) return { ok: true as const, protocolo: d.protocolo_pipefy, jaExistia: true };

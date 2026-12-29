@@ -17,7 +17,6 @@ import { ContractDetails } from "@/components/ContractDetails";
 import { Button } from "@/components/ui/button";
 import { lotInfo, splitParent } from "@/lib/quotation-lots";
 import { LotSupplierPrices } from "@/components/LotSupplierPrices";
-import { aprovarLoteCotacao } from "@/lib/quotation-lots.functions";
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
 type Kind = Database["public"]["Enums"]["card_kind"];
@@ -86,7 +85,6 @@ function AprovacoesPage() {
   const [busca, setBusca] = useState("");
   const notifyRejected = useServerFn(notifyRequestRejected);
   const approveQuotation = useServerFn(aprovarCotacao);
-  const approveLot = useServerFn(aprovarLoteCotacao);
   const contractAction = useServerFn(executarAcaoContrato);
   const isDirector = user?.email?.toLowerCase() === DIRETORIA_EMAIL;
 
@@ -175,9 +173,7 @@ function AprovacoesPage() {
         await reload();
         return;
       }
-      const result = lotInfo(card.data)
-        ? await approveLot({ data: { childId: card.id, supplierId: selectedSupplierId, justificativa } })
-        : await approveQuotation({ data: { cardId: card.id, supplierId: selectedSupplierId, justificativa } });
+      const result = await approveQuotation({ data: { cardId: card.id, supplierId: selectedSupplierId, justificativa } });
       toast.success("Cotação aprovada — enviada para Pedidos Gerados.");
       if (result.aviso) toast.warning(result.aviso);
       if (result.pedido?.email_status === "falha") toast.warning("Pedido gerado, mas o envio ao fornecedor falhou. Você pode reenviar pelo Kanban.");
@@ -207,9 +203,7 @@ function AprovacoesPage() {
     }
     const rejectedId = rejecting.id;
     setBusyId(rejecting.id);
-    const { error } = lotInfo(rejecting.data) ? await supabase.rpc("decide_quotation_lot", {
-      _child_id: rejecting.id, _action: "rejeitar", _supplier_id: "", _justificativa: motivo,
-    }) : await (supabase as any).rpc("reject_kanban_card", {
+    const { error } = await (supabase as any).rpc("reject_kanban_card", {
       _card_id: rejecting.id,
       _motivo: motivo,
     });

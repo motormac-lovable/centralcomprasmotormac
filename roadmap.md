@@ -37,3 +37,7 @@
 - [ ] Conferir documentos no servidor interno — depende da instalação da atualização e da migração 0019.
 
 - [x] Exibir PC (visualizar/baixar PDF) e justificativas do comprador/aprovador abaixo de Anexos dos Orçamentos no Visualizar do histórico; cinco verificações no navegador com solicitante temporário e dados simulados, 12 testes passaram. Sem alterações de nomes, permissões ou compras reais.
+
+- [x] Lotes como cards independentes (migração 0023): desmembramento move materiais, exige 1 material na original, herda anexos e rateio, código raiz e histórico; travas e resumo antigos removidos. 202 testes passaram; criação, numeração, rejeição/reativação conferidas no banco com registros temporários desfeitos; telas conferidas no navegador com usuário de teste e dados simulados.
+- [ ] Conferir um lote real de ponta a ponta (aprovação, PC por e-mail, recebimento e protocolo Pipefy com rateio) — aguardando uma compra real; nenhum e-mail ou protocolo externo foi enviado nos testes.
+- [ ] Instalar lotes independentes no compras.motormac.local — depende da atualização do aplicativo e da migração 0023 pela equipe responsável.

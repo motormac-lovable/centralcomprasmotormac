@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generatePurchaseOrderNumber, pedidoCompraInfo, type PedidoCompraInfo } from "@/lib/purchase-order-number";
 import { emailValido, fornecedorVencedor, generatePurchaseOrderPDF, nomeArquivoPedido } from "@/lib/purchase-order-pdf";
 import { translateError } from "@/lib/error-messages";
-import { splitParent, lotInfo } from "@/lib/quotation-lots";
+import { splitParent } from "@/lib/quotation-lots";
 
 const SENDER = "centraldecomprasmotormac@gmail.com";
 /** Pedidos que entraram em "Pedidos Gerados" antes desta data recebem número, mas não e-mail automático. */
@@ -65,11 +65,11 @@ Grupo Motormac`;
 function propostaVencedora(attachments: unknown, fornecedor: string, card?: CardRow) {
   const list = (Array.isArray(attachments) ? attachments : []) as { name?: string; path?: string }[];
   const valid = list.filter((a) => a.path);
-  if (card && lotInfo(card.data)) {
-    const suppliers = (Array.isArray(card.suppliers) ? card.suppliers : []) as Record<string, unknown>[];
-    const chosen = suppliers.find(s => s['chosen'] === true);
-    return valid.find(a => a.path === chosen?.['proposta_path']) ?? null;
-  }
+  // Proposta vinculada ao fornecedor vencedor (lotes antigos) tem prioridade; sem vínculo, segue a regra única.
+  const suppliers = (Array.isArray(card?.suppliers) ? card.suppliers : []) as Record<string, unknown>[];
+  const chosen = suppliers.find(s => s['chosen'] === true);
+  const linked = chosen?.['proposta_path'] ? valid.find(a => a.path === chosen['proposta_path']) : undefined;
+  if (linked) return linked;
   const tokens = fornecedor.split(/\s+/).map(norm).filter((t) => t.length >= 4);
   const hit = valid.find((a) => tokens.some((t) => norm(a.name ?? "").includes(t)));
   return hit ?? (valid.length === 1 ? valid[0] : null);

@@ -1,5 +1,18 @@
 # Cotações por lotes
 
+> Atualização (migração `0023`): **lotes são cards independentes**. As seções abaixo de "Modelo anterior" descrevem a primeira versão e ficam apenas como registro.
+
+## Modelo atual
+
+- Criar lote (`create_quotation_lot`) transfere os materiais escolhidos da solicitação original para um novo card `#[código] - Lote [N]` (código técnico `[código]-L[N]`, `codigo_raiz = #[código]`). A numeração nunca é reaproveitada. É obrigatório manter ao menos 1 material na solicitação original no momento do desmembramento.
+- O lote herda dados do solicitante, anexos (`data.files`), centro de custo e rateio (`tem_rateio` + `rateio_arquivo`, mesmo arquivo). No protocolo Pipefy, um lote sem rateio próprio usa o documento da solicitação original.
+- Depois de criado, o lote usa exatamente os caminhos de um card normal: edição de materiais, mapa comparativo, avanço de etapa, `approve_kanban_card` / `reject_kanban_card`, PC, faturamento, recebimento, protocolo, mensagens e avisos. Não há sincronização de fase nem travas entre lote e solicitação original.
+- Histórico: a solicitação original registra o desmembramento; o lote começa com "Lote criado a partir da solicitação #código". Inclusão e exclusão de materiais continuam registradas no histórico do card.
+- A migração `0023` converte solicitações antigas já fracionadas (Em Cotação / Aguardando Aprovação): materiais em lotes ativos saem da solicitação original, que volta a Em Cotação como solicitação normal. Registros consolidados antigos em Pedidos Gerados mantêm a marca `fracionamento` e continuam sem PC próprio.
+- Instalação interna: aplicar as migrações até `0023` junto com o código atualizado.
+
+## Modelo anterior
+
 ## Escopo
 
 Somente solicitações com múltiplos itens estruturados em `itens` ou `pecas`, fora de Contratos, podem ser fracionadas em Em Cotação. Cada lote é um card nativo com título `#[código original] - Lote [número]`. O código técnico é único (`[código]-L[número]`) e não inclui fornecedor.

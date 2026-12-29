@@ -162,6 +162,13 @@
       "when": 1797981743506,
       "tag": "0022_contract_sender_becomes_buyer",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798586629007,
+      "tag": "0023_independent_quotation_lots",
+      "breakpoints": true
     }
   ]
 }
