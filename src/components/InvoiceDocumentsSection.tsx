@@ -89,12 +89,14 @@ export function InvoiceDocumentsSection({
   author,
   onChanged,
   renderPagamento,
+  headerRight,
 }: {
   card: CardShape;
   editable: boolean;
   author?: string;
   onChanged?: (fat: Faturamento) => void;
   renderPagamento?: (boletos: ReactNode) => ReactNode;
+  headerRight?: ReactNode;
 }) {
   const initial = getFaturamento(card.data);
   const [notas, setNotas] = useState<InvoiceFile[]>(initial.notas_fiscais ?? []);
@@ -241,9 +243,12 @@ export function InvoiceDocumentsSection({
 
   return (
     <section className="rounded-xl border-2 border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/10 dark:border-emerald-900 p-4 space-y-4">
-      <h3 className="text-sm font-semibold flex items-center gap-2 text-emerald-800 dark:text-emerald-200">
-        <Receipt className="h-4 w-4" /> Documentos de Faturamento e Entrega
-      </h3>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="min-w-0 text-sm font-semibold flex items-center gap-2 text-emerald-800 dark:text-emerald-200">
+          <Receipt className="h-4 w-4 shrink-0" /> Documentos de Faturamento e Entrega
+        </h3>
+        {headerRight}
+      </div>
 
       {/* Notas Fiscais */}
       <div>

@@ -123,6 +123,10 @@ export function RequestDetailsModal({ card: initialCard, onClose }: { card: Deta
   const observacao =
     (raw.observacoes as string) || (raw.observacao as string) || (raw.justificativa as string) || "";
   const pedido = pedidoCompraInfo(card.data);
+  const protocoloSalvo = (raw.protocolo_pipefy as { card_id?: unknown } | null)?.card_id;
+  const numeroProtocolo = typeof protocoloSalvo === "string" || typeof protocoloSalvo === "number"
+    ? String(protocoloSalvo).replace(/^#+/, "").trim()
+    : "";
   const compliance = (raw.compliance ?? {}) as Record<string, unknown>;
   const justificativaComprador = compliance.justificativa_fornecedor_unico_comprador;
   const comprador = typeof justificativaComprador === "string"
@@ -570,7 +574,15 @@ export function RequestDetailsModal({ card: initialCard, onClose }: { card: Deta
           </section>
 
           {/* 6. Documentos de Faturamento (NF, Boleto, XML) */}
-          {!splitParent(card.data) && <InvoiceDocumentsSection card={{ id: card.id, data: card.data }} editable={false} />}
+          {!splitParent(card.data) && <InvoiceDocumentsSection
+            card={{ id: card.id, data: card.data }}
+            editable={false}
+            headerRight={numeroProtocolo ? (
+              <span className="shrink-0 text-sm text-foreground" aria-label={`Protocolo #${numeroProtocolo}`}>
+                #{numeroProtocolo}
+              </span>
+            ) : null}
+          />}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t p-4">
