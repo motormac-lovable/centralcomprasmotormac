@@ -14,11 +14,27 @@ export const NOTIFICACAO_ICONE = "/favicon.png";
 export type ChatCard = { requester_id: string | null; assigned_to: string | null; buyer_name: string | null };
 export type ChatPerson = { id: string; name?: string | null };
 
+const normNome = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Compara nomes de comprador tolerando espaços extras, acentos e nome intermediário omitido. */
+export function sameBuyerName(a?: string | null, b?: string | null): boolean {
+  const na = normNome(a ?? ""), nb = normNome(b ?? "");
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const ta = na.split(" "), tb = nb.split(" ");
+  const [curto, longo] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  if (curto.length < 2) return false;
+  let i = 0;
+  for (const w of longo) if (w === curto[i]) { i++; if (i === curto.length) return true; }
+  return false;
+}
+
 /** Papéis dinâmicos a partir do próprio card (não do perfil cadastrado). */
 export const isSolicitante = (p: ChatPerson, c: ChatCard) => !!c.requester_id && p.id === c.requester_id;
 export const isComprador = (p: ChatPerson, c: ChatCard) =>
   (!!c.assigned_to && p.id === c.assigned_to) ||
-  (!!c.buyer_name && !!p.name && p.name.trim().toLowerCase() === c.buyer_name.trim().toLowerCase());
+  sameBuyerName(p.name, c.buyer_name);
 
 /** Via dupla: solicitante→comprador; comprador→solicitante; terceiro→ambos. */
 export function shouldNotifyChat(sender: ChatPerson, me: ChatPerson, card: ChatCard): boolean {
@@ -87,7 +103,7 @@ export function visibleUnread(rows: UnreadRow[], scope: { buyerOnly: boolean; fu
   const map = new Map<string, number>();
   for (const r of rows) {
     if (r.unread <= 0) continue;
-    const mine = !r.buyer_name || (!!scope.fullName && r.buyer_name.toLowerCase() === scope.fullName.toLowerCase()) || r.i_sent;
+    const mine = !r.buyer_name || sameBuyerName(r.buyer_name, scope.fullName) || r.i_sent;
     if (!scope.buyerOnly || mine) map.set(r.card_id, r.unread);
   }
   return map;

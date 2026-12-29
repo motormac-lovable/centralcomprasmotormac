@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useUnreadMap } from "@/hooks/useUnreadMessages";
 import { markCardRead, setOpenChat } from "@/lib/unread-messages";
+import { sameBuyerName } from "@/lib/chat-notify";
 import {
   buyerLabel,
   formatMessageDate,
@@ -31,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/mensagens")({
 });
 
 type Row = CardMessage & {
-  kanban_cards: { codigo_unico: string | null; title: string | null; buyer_name: string | null } | null;
+  kanban_cards: { codigo_unico: string | null; title: string | null; buyer_name: string | null; assigned_to?: string | null } | null;
 };
 
 type Conversation = {
@@ -64,7 +65,7 @@ function MensagensPage() {
     if (!user?.id) return;
     let q = supabase
       .from("card_messages")
-      .select("*, kanban_cards(codigo_unico, title, buyer_name)")
+      .select("*, kanban_cards(codigo_unico, title, buyer_name, assigned_to)")
       .order("created_at", { ascending: true });
     if (solicitacaoId) q = q.eq("card_id", solicitacaoId);
     const { data } = await q;
@@ -120,15 +121,20 @@ function MensagensPage() {
     // (kanban_cards.buyer_name). Ao trocar o comprador, o novo responsável passa a
     // enxergar todo o histórico anterior daquela solicitação.
     const currentBuyerByCard = new Map<string, string | null>();
+    const currentAssigneeByCard = new Map<string, string | null>();
     for (const r of rows) {
-      if (r.kanban_cards) currentBuyerByCard.set(r.card_id, r.kanban_cards.buyer_name ?? null);
+      if (r.kanban_cards) {
+        currentBuyerByCard.set(r.card_id, r.kanban_cards.buyer_name ?? null);
+        currentAssigneeByCard.set(r.card_id, r.kanban_cards.assigned_to ?? null);
+      }
     }
     const scoped = rows.filter((r) => {
       if (solicitacaoId && r.card_id !== solicitacaoId) return false;
       if (!buyerOnly) return true;
       const buyer = currentBuyerByCard.get(r.card_id) ?? r.kanban_cards?.buyer_name ?? null;
+      const assignedTo = currentAssigneeByCard.get(r.card_id) ?? r.kanban_cards?.assigned_to ?? null;
       // Comprador: conversas das solicitações sob sua responsabilidade + fila geral.
-      return !buyer || (fullName && buyer.toLowerCase() === fullName.toLowerCase()) || r.sender_id === user?.id;
+      return !buyer || (!!user?.id && assignedTo === user.id) || sameBuyerName(buyer, fullName) || r.sender_id === user?.id;
     });
 
     const map = new Map<string, Conversation>();

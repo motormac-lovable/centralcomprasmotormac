@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { shouldNotifyChat, countUnread, visibleUnread, avisoMovimentacao, avisoMensagem, notificacaoMensagem } from "./chat-notify";
+import { shouldNotifyChat, countUnread, visibleUnread, avisoMovimentacao, avisoMensagem, notificacaoMensagem, sameBuyerName } from "./chat-notify";
+import { MATERIAL_BUYERS, getCompradoraByCodigo } from "./apollo-buyers";
 
 const card = { requester_id: "sol", assigned_to: null, buyer_name: "Ana Compras" };
 const sol = { id: "sol", name: "Joao" }, comp = { id: "comp", name: "Ana Compras" }, apr = { id: "apr", name: "Gestor" };
@@ -42,6 +43,16 @@ describe("não lidas por usuário", () => {
     ];
     expect([...visibleUnread(rows, { buyerOnly: true, fullName: "ana" }).keys()]).toEqual(["a", "c"]);
     expect(visibleUnread(rows, { buyerOnly: false, fullName: "ana" }).size).toBe(3);
+  });
+  it("reconhece nome abreviado ou com espaços extras nas mensagens e na lista padrão", () => {
+    expect(sameBuyerName("Nathallia Freitas", "Nathallia Siqueira Freitas")).toBe(true);
+    expect(sameBuyerName("Maria Eduarda ", "Maria Eduarda")).toBe(true);
+    expect(sameBuyerName("Ana Paula", "Ana Clara")).toBe(false);
+    const rows = [{ card_id: "n1", unread: 2, buyer_name: "Nathallia Freitas", i_sent: false }];
+    expect([...visibleUnread(rows, { buyerOnly: true, fullName: "Nathallia Siqueira Freitas" }).keys()]).toEqual(["n1"]);
+    expect(MATERIAL_BUYERS).toContain("Nathallia Siqueira Freitas");
+    expect(MATERIAL_BUYERS).not.toContain("Nathallia Freitas");
+    expect(getCompradoraByCodigo("31")).not.toBe("Nathallia Freitas");
   });
 });
 
