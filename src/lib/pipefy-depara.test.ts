@@ -19,7 +19,11 @@ describe("De/Para Pipefy", () => {
   it("empresa por empresa+unidade", () => {
     expect(empresaPipefy("DMMC", "Porto Alegre")?.opcao).toBe("2.1 MATRIZ");
     expect(empresaPipefy("SV Parts", "Chapecó")?.opcao).toBe("19.6 - SV PARTS CHAP/SC");
+    expect(empresaPipefy("SV Parts", "Passo Fundo")).toMatchObject({ opcao: "19.4 - SV PARTS PF/RS", cnpj: "51.292.751/0006-74" });
+    expect(empresaPipefy("SV Parts", "Maringá")).toMatchObject({ opcao: "19.5 - SV PARTS MG/PR", cnpj: "51.292.751/0005-93" });
+    expect(empresaPipefy("NEST", "Maringá")).toBeNull();
     expect(empresaPipefy("MALB", "Colombo")?.opcao).toBe("MALB");
+    expect(empresaPipefy("MALB", "Colombo")?.cnpj).toBe("13.856.334/0003-75");
   });
   it("centro de custo mapeado ou Outro", () => {
     expect(centroCustoPipefy("2122", "TI").centro_de_custo).toBe("2122 - Tecnologia da Informação");

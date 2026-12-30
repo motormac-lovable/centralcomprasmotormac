@@ -13,3 +13,7 @@
 # Dashboard indicators
 
 - Dashboard indicators are computed read-only in browser-safe src/lib/dashboard-metrics.ts from card_status_events (append-only log written by a non-blocking AFTER trigger) with observations as fallback for older history; it must never write cards or influence transitions.
+
+# Company branches
+
+- FILIAIS_FISCAIS in src/lib/filiais-fiscais.ts is the single company/branch source for Purchase Order issuance, Pipefy protocol De/Para (mapping CNPJ to form option only), and request-form validation; never add a duplicate company/CNPJ list.

@@ -2,6 +2,7 @@ import { Field, inputCls } from "./FormShell";
 import { maskPhone } from "@/lib/masks";
 import { CentroCustoPicker } from "./CentroCustoPicker";
 import { isCentroCustoValido } from "@/lib/centros-de-custo";
+import { isCombinacaoEmpresaUnidadeValida, MSG_EMPRESA_CIDADE_INCOMPATIVEL } from "@/lib/filiais-fiscais";
 import { extensaoRateioValida, RATEIO_ACCEPT } from "@/lib/rateio";
 import { FileUpload, type PickedFile } from "./FileUpload";
 import { toast } from "sonner";
@@ -57,6 +58,19 @@ export function BlocoInicialPadrao({
   const set = <K extends keyof BlocoInicial>(k: K, v: BlocoInicial[K]) =>
     onChange({ ...value, [k]: v });
 
+  const combinacaoInvalida = Boolean(value.empresa && value.unidade && !isCombinacaoEmpresaUnidadeValida(value.empresa, value.unidade));
+  const erroUnidade = errors?.unidade ?? (combinacaoInvalida ? MSG_EMPRESA_CIDADE_INCOMPATIVEL : undefined);
+  const erroEmpresa = errors?.empresa ?? (combinacaoInvalida ? MSG_EMPRESA_CIDADE_INCOMPATIVEL : undefined);
+  const inputErroCls = `${inputCls.replace("border-input", "border-destructive ring-1 ring-destructive/50")} focus:border-destructive focus:ring-destructive/40`;
+
+  const setEmpresaOuUnidade = (k: "unidade" | "empresa", v: string) => {
+    const next = { ...value, [k]: v };
+    onChange(next);
+    if (next.empresa && next.unidade && !isCombinacaoEmpresaUnidadeValida(next.empresa, next.unidade)) {
+      toast.error(MSG_EMPRESA_CIDADE_INCOMPATIVEL);
+    }
+  };
+
   return (
     <div className="rounded-xl border bg-muted/30 p-4 md:p-5">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
@@ -86,11 +100,12 @@ export function BlocoInicialPadrao({
             onChange={(e) => set("email", e.target.value)}
           />
         </Field>
-        <Field label="Unidade" required error={errors?.unidade}>
+        <Field label="Unidade" required {...(erroUnidade ? { error: erroUnidade } : {})}>
           <select
-            className={inputCls}
+            className={erroUnidade ? inputErroCls : inputCls}
+            aria-invalid={Boolean(erroUnidade)}
             value={value.unidade}
-            onChange={(e) => set("unidade", e.target.value)}
+            onChange={(e) => setEmpresaOuUnidade("unidade", e.target.value)}
           >
             <option value="">Selecione...</option>
             {UNIDADES.map((u) => (
@@ -98,11 +113,12 @@ export function BlocoInicialPadrao({
             ))}
           </select>
         </Field>
-        <Field label="Empresa" required error={errors?.empresa}>
+        <Field label="Empresa" required {...(erroEmpresa ? { error: erroEmpresa } : {})}>
           <select
-            className={inputCls}
+            className={erroEmpresa ? inputErroCls : inputCls}
+            aria-invalid={Boolean(erroEmpresa)}
             value={value.empresa}
-            onChange={(e) => set("empresa", e.target.value)}
+            onChange={(e) => setEmpresaOuUnidade("empresa", e.target.value)}
           >
             <option value="">Selecione...</option>
             {EMPRESAS.map((e) => (
@@ -168,6 +184,10 @@ export function validateBlocoInicial(
     er.email = "E-mail inválido";
   if (!v.unidade) er.unidade = "Selecione";
   if (!v.empresa) er.empresa = "Selecione";
+  if (v.unidade && v.empresa && !isCombinacaoEmpresaUnidadeValida(v.empresa, v.unidade)) {
+    er.unidade = MSG_EMPRESA_CIDADE_INCOMPATIVEL;
+    er.empresa = MSG_EMPRESA_CIDADE_INCOMPATIVEL;
+  }
   if (rateio && v.tem_rateio) {
     if (!rateio.arquivo) er.tem_rateio = "Anexe o documento de rateio";
     else if (!extensaoRateioValida(rateio.arquivo.name)) er.tem_rateio = "Formato não permitido";

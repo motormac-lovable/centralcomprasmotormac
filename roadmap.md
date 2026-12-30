@@ -46,3 +46,6 @@
 
 - [x] Dashboard com indicadores de lead time (migração 0024): filtros por período (padrão 07/12/2026), comprador, tipo, etapa, fluxo, unidade e empresa; tempo por fase, aprovação do gestor, pedido→faturamento→recebimento, pedido→protocolo, resposta do chat e volume por comprador; atualização em tempo real. Tela conferida no navegador com usuário de teste; registro de etapas conferido com teste desfeito.
 - [ ] Instalar o Dashboard novo no compras.motormac.local — depende da atualização do aplicativo e da migração 0024 pela equipe responsável (sem ela, os tempos usam as observações já registradas).
+
+- [x] Unificar a base de empresas e filiais com os 18 registros da planilha v4 (incluindo SV Parts Chapecó, Passo Fundo e Maringá), cruzando Pedido de Compra, Protocolo Pipefy e bloqueio de combinações incompatíveis de empresa e cidade nos formulários de abertura.
+- [ ] Instalar a base unificada de empresas no compras.motormac.local — depende da atualização do aplicativo pela equipe responsável.

@@ -8,6 +8,7 @@ import { loadSectoralFlags, rotaSetorial } from "@/lib/sectoral";
 import { getCompradoraByCodigo } from "@/lib/apollo-buyers";
 import { loadMaterialBuyerOverrides } from "@/lib/material-buyers";
 import { isCentroCustoValido } from "@/lib/centros-de-custo";
+import { isCombinacaoEmpresaUnidadeValida, MSG_EMPRESA_CIDADE_INCOMPATIVEL } from "@/lib/filiais-fiscais";
 
 
 
@@ -80,6 +81,9 @@ export async function createCard(input: {
 }) {
   if (formulariosInativosAqui()) throw new Error(MSG_FORMULARIO_INATIVO);
   // Apenas abertura de solicitações; transições e aprovação permanecem independentes.
+  if (input.empresa && input.unidade && !isCombinacaoEmpresaUnidadeValida(input.empresa, input.unidade)) {
+    throw new Error(MSG_EMPRESA_CIDADE_INCOMPATIVEL);
+  }
   if (!temRateio(input.data, input.kind) && !isCentroCustoValido(input.data.centro_custo_codigo, input.data.centro_custo_descricao)) {
     throw new Error("Selecione um Centro de Custo válido");
   }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { generatePurchaseOrderNumber, purchaseOrderPrefix } from "./purchase-order-number";
-import { resolverFilialFiscal } from "./filiais-fiscais";
+import { FILIAIS_FISCAIS, isCombinacaoEmpresaUnidadeValida, MSG_EMPRESA_CIDADE_INCOMPATIVEL, resolverFilialFiscal } from "./filiais-fiscais";
 import { fornecedorVencedor, generatePurchaseOrderPDF } from "./purchase-order-pdf";
 import { MANUAL_ORDER_ENTRY_MESSAGE } from "./kanban-order-entry";
+import { BLOCO_INICIAL_VAZIO, validateBlocoInicial } from "../components/forms/BlocoInicialPadrao";
 
 describe("Pedido de Compra", () => {
   it("usa 2 últimos dígitos do CNPJ + MM + AA + 4 dígitos", async () => {
@@ -19,9 +20,31 @@ describe("Pedido de Compra", () => {
     expect(purchaseOrderPrefix("51.292.751/0003-21", new Date("2026-01-10T12:00:00Z"))).toBe("210126");
   });
   it("resolve filiais com variações de escrita e MEI/NEST", () => {
+    expect(FILIAIS_FISCAIS).toHaveLength(18);
     expect(resolverFilialFiscal("DMMC", "Chapeco")?.cnpj).toBe("90.627.332/0009-40");
     expect(resolverFilialFiscal("NEST", "São José")?.cnpj).toBe("35.217.337/0002-10");
     expect(resolverFilialFiscal("Motormac", "Filial RS")).toBeNull();
+  });
+  it("resolve as 3 novas filiais da SV Parts e gera número PC", async () => {
+    expect(resolverFilialFiscal("SV Parts", "Chapecó")).toMatchObject({ cnpj: "51.292.751/0004-02", ie: "263444406" });
+    expect(resolverFilialFiscal("SV Parts", "Passo Fundo")).toMatchObject({ cnpj: "51.292.751/0006-74", ie: "091/0423644" });
+    expect(resolverFilialFiscal("SV Parts", "Maringá")).toMatchObject({ cnpj: "51.292.751/0005-93", ie: "911.29737-00" });
+    expect(await generatePurchaseOrderNumber("SV Parts", "Chapecó", new Date("2026-12-30T12:00:00Z"), () => false, () => 0.1234)).toBe("PC0212261234");
+    expect(await generatePurchaseOrderNumber("SV Parts", "Passo Fundo", new Date("2026-12-30T12:00:00Z"), () => false, () => 0.5678)).toBe("PC7412265678");
+  });
+  it("bloqueia combinações incompatíveis de empresa e cidade", () => {
+    expect(isCombinacaoEmpresaUnidadeValida("NEST", "Maringá")).toBe(false);
+    expect(isCombinacaoEmpresaUnidadeValida("NEST", "Colombo")).toBe(false);
+    expect(isCombinacaoEmpresaUnidadeValida("NEST", "Passo Fundo")).toBe(false);
+    expect(isCombinacaoEmpresaUnidadeValida("MALB", "Chapecó")).toBe(false);
+    expect(isCombinacaoEmpresaUnidadeValida("SV Parts", "São Gabriel")).toBe(false);
+    expect(isCombinacaoEmpresaUnidadeValida("SV Parts", "Maringá")).toBe(true);
+    const base = { ...BLOCO_INICIAL_VAZIO, nome: "Teste", telefone: "51999999999", email: "teste@example.com", centro_custo_codigo: "2150", centro_custo_descricao: "SUPPLY CHAIN" };
+    expect(validateBlocoInicial({ ...base, empresa: "NEST", unidade: "Maringá" })).toEqual({
+      unidade: MSG_EMPRESA_CIDADE_INCOMPATIVEL,
+      empresa: MSG_EMPRESA_CIDADE_INCOMPATIVEL,
+    });
+    expect(validateBlocoInicial({ ...base, empresa: "SV Parts", unidade: "Chapecó" })).toEqual({});
   });
   it("único fornecedor no mapa é o vencedor", () => {
     expect(fornecedorVencedor([{ fornecedor: "X", email: "a@b.com" }])?.email).toBe("a@b.com");
