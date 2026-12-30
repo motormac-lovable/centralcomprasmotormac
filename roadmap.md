@@ -43,3 +43,6 @@
 - [ ] Instalar lotes independentes no compras.motormac.local — depende da atualização do aplicativo e da migração 0023 pela equipe responsável.
 
 - [x] Aprimorar busca de Histórico/Minhas Solicitações em todos os dados carregados e título dos lotes Materiais: primeiro item (+N). 232 testes passaram; seis verificações no navegador com solicitante temporário/dados simulados, incluindo celular e bloqueio de anexos. Compilação OK; permissões e ações preservadas.
+
+- [x] Dashboard com indicadores de lead time (migração 0024): filtros por período (padrão 07/12/2026), comprador, tipo, etapa, fluxo, unidade e empresa; tempo por fase, aprovação do gestor, pedido→faturamento→recebimento, pedido→protocolo, resposta do chat e volume por comprador; atualização em tempo real. Tela conferida no navegador com usuário de teste; registro de etapas conferido com teste desfeito.
+- [ ] Instalar o Dashboard novo no compras.motormac.local — depende da atualização do aplicativo e da migração 0024 pela equipe responsável (sem ela, os tempos usam as observações já registradas).

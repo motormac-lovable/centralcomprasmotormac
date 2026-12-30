@@ -169,6 +169,13 @@
       "when": 1798586629007,
       "tag": "0023_independent_quotation_lots",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798641168992,
+      "tag": "0024_card_status_events",
+      "breakpoints": true
     }
   ]
 }

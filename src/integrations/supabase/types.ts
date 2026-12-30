@@ -183,6 +183,42 @@ export type Database = {
           },
         ]
       }
+      card_status_events: {
+        Row: {
+          card_id: string
+          changed_at: string
+          changed_by: string | null
+          from_status: Database["public"]["Enums"]["card_status"] | null
+          id: number
+          to_status: Database["public"]["Enums"]["card_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          changed_at?: string
+          changed_by?: string | null
+          from_status?: Database["public"]["Enums"]["card_status"] | null
+          id?: never
+          to_status: Database["public"]["Enums"]["card_status"]
+        }
+        Update: {
+          card_id?: string
+          changed_at?: string
+          changed_by?: string | null
+          from_status?: Database["public"]["Enums"]["card_status"] | null
+          id?: never
+          to_status?: Database["public"]["Enums"]["card_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_status_events_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "kanban_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contract_buyer_rotation: {
         Row: {
           counter: number

@@ -9,3 +9,7 @@
 # Unread messages and alerts
 
 - Unread messages are per user: card_message_reads + my_unread_message_counts feed the unread-messages.ts store (menu, Kanban, history, chat); never write card_messages.read_at, which would clear other users' badges. Real-time alert texts and rules stay in chat-notify.ts, delivered by useToastNotifications (toast when visible, browser notification when hidden).
+
+# Dashboard indicators
+
+- Dashboard indicators are computed read-only in browser-safe src/lib/dashboard-metrics.ts from card_status_events (append-only log written by a non-blocking AFTER trigger) with observations as fallback for older history; it must never write cards or influence transitions.
