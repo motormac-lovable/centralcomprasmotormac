@@ -41,3 +41,5 @@
 - [x] Lotes como cards independentes (migração 0023): desmembramento move materiais, exige 1 material na original, herda anexos e rateio, código raiz e histórico; travas e resumo antigos removidos. 202 testes passaram; criação, numeração, rejeição/reativação conferidas no banco com registros temporários desfeitos; telas conferidas no navegador com usuário de teste e dados simulados.
 - [ ] Conferir um lote real de ponta a ponta (aprovação, PC por e-mail, recebimento e protocolo Pipefy com rateio) — aguardando uma compra real; nenhum e-mail ou protocolo externo foi enviado nos testes.
 - [ ] Instalar lotes independentes no compras.motormac.local — depende da atualização do aplicativo e da migração 0023 pela equipe responsável.
+
+- [x] Aprimorar busca de Histórico/Minhas Solicitações em todos os dados carregados e título dos lotes Materiais: primeiro item (+N). 232 testes passaram; seis verificações no navegador com solicitante temporário/dados simulados, incluindo celular e bloqueio de anexos. Compilação OK; permissões e ações preservadas.

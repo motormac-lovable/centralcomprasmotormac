@@ -16,7 +16,8 @@ import { compradorResponsavel, podeRegistrarRecebimento } from "@/lib/recebiment
 import { RecebimentoButtons, recebimentoCellStyle } from "@/components/RecebimentoCell";
 import { UnreadBadge } from "@/components/UnreadBadge";
 import { rotuloPedido } from "@/lib/purchase-order-number";
-import { orderLotHistory, splitParent, lotInfo } from "@/lib/quotation-lots";
+import { orderLotHistory, splitParent, lotInfo, codigoSolicitacao } from "@/lib/quotation-lots";
+import { historicoMatchesQuery, tituloHistorico } from "@/lib/history-search";
 
 function MessageButton({ cardId }: { cardId: string }) {
   return (
@@ -52,7 +53,7 @@ function ViewButton({ onClick }: { onClick: () => void }) {
 
 type Card = Pick<
   Database["public"]["Tables"]["kanban_cards"]["Row"],
-  "id" | "kind" | "title" | "summary" | "status" | "created_at" | "codigo_unico" | "numero_pedido_linx" | "requester_email" | "requester_id" | "assigned_to" | "data" | "buyer_name" | "status_changed_at" | "attachments" | "suppliers"
+  "id" | "kind" | "title" | "summary" | "status" | "created_at" | "codigo_unico" | "codigo_raiz" | "numero_pedido_linx" | "requester_name" | "requester_email" | "requester_id" | "assigned_to" | "data" | "buyer_name" | "approver_name" | "unidade" | "empresa" | "observations" | "status_changed_at" | "attachments" | "suppliers"
 >;
 
 const STATUS_META: Record<Status, { label: string; tone: string }> =
@@ -212,7 +213,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
     setLoading(true);
     let q = supabase
       .from("kanban_cards")
-      .select("id, kind, title, summary, status, created_at, codigo_unico, numero_pedido_linx, requester_email, requester_id, assigned_to, data, buyer_name, status_changed_at, attachments, suppliers")
+      .select("id, kind, title, summary, status, created_at, codigo_unico, codigo_raiz, numero_pedido_linx, requester_name, requester_email, requester_id, assigned_to, data, buyer_name, approver_name, unidade, empresa, observations, status_changed_at, attachments, suppliers")
       .gte("created_at", DATA_DE_CORTE_PRODUCAO_ISO)
       .order("created_at", { ascending: false });
 
@@ -260,28 +261,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, user?.email, fullName, approverScope, ownerScope, sectoralScope, approverDepartments.join("|")]);
 
-  const filtered = useMemo(() => {
-    const norm = (s: string) =>
-      s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-    const q = norm(query);
-    if (!q) return items;
-    return items.filter((it) => {
-      const dept = ((it.data as any)?.departamento as string | undefined) ?? "";
-      const statusLabel = STATUS_META[it.status]?.label ?? it.status;
-      return (
-        norm(it.title ?? "").includes(q) ||
-        norm(it.summary ?? "").includes(q) ||
-        norm(it.codigo_unico ?? "").includes(q) ||
-        norm(it.numero_pedido_linx ?? "").includes(q) ||
-        norm(rotuloPedido(it) ?? "").includes(q) ||
-        norm(it.requester_email ?? "").includes(q) ||
-        norm(it.buyer_name ?? "").includes(q) ||
-        norm(dept).includes(q) ||
-        norm(statusLabel).includes(q) ||
-        norm(it.status ?? "").replace(/_/g, " ").includes(q)
-      );
-    });
-  }, [items, query]);
+  const filtered = useMemo(() => items.filter((it) => historicoMatchesQuery(it, query)), [items, query]);
 
 
   const canAttach = (it: Card) => {
@@ -333,7 +313,7 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar por título, código, pedido, solicitante, comprador, departamento ou status…"
+          placeholder="Buscar por material, código, pedido ou qualquer informação da solicitação…"
           className="w-full rounded-md border bg-card pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/40"
         />
       </div>
@@ -388,14 +368,14 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                     const att = canAttach(it);
                     return (
                       <tr key={it.id} className="border-t align-top">
-                        <td className="px-2 py-3 font-mono text-xs">{lotInfo(it.data) ? it.title : it.codigo_unico ?? "—"}</td>
+                        <td className="px-2 py-3 font-mono text-xs">{lotInfo(it.data) ? codigoSolicitacao(it) : it.codigo_unico ?? "—"}</td>
                         <td className="px-2 py-3">
                           <span className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
                             {KIND_LABEL[it.kind]}
                           </span>
                         </td>
                         <td className="px-2 py-3 min-w-0">
-                          <div className="font-medium truncate" title={it.title ?? undefined}>{it.title}</div>
+                          <div className="font-medium truncate" title={tituloHistorico(it)}>{tituloHistorico(it)}</div>
                           {it.summary && <div className="text-xs text-muted-foreground truncate" title={it.summary}>{it.summary}</div>}
                           {(approverScope || ownerScope) && dept && (
                             <div className="mt-1">
@@ -476,9 +456,9 @@ export function RequestsHistoryView({ history = false }: { history?: boolean }) 
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {KIND_LABEL[it.kind]} {it.codigo_unico && <span className="font-mono normal-case">· #{it.codigo_unico}</span>}
+                        {KIND_LABEL[it.kind]} {it.codigo_unico && <span className="font-mono normal-case">· {codigoSolicitacao(it)}</span>}
                       </div>
-                      <h3 className="font-medium mt-0.5 truncate">{it.title}</h3>
+                      <h3 className="font-medium mt-0.5 truncate">{tituloHistorico(it)}</h3>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
