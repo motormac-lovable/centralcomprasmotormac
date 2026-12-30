@@ -51,7 +51,13 @@ import { lotInfo, lotItems, splitParent, podeCriarLote } from "@/lib/quotation-l
 import { criarLoteCotacao } from "@/lib/quotation-lots.functions";
 import { QuotationLotsSummary } from "@/components/QuotationLotsSummary";
 import { LotSupplierPrices } from "@/components/LotSupplierPrices";
-import { cardVisivelKanban, isCardSetorial, isSectoralSupportAccount } from "@/lib/sectoral";
+import {
+  alternarFiltroExclusivo,
+  cardVisivelKanban,
+  isCardSetorial,
+  isSectoralSupportAccount,
+  type TriStateFilter,
+} from "@/lib/sectoral";
 
 
 type Card = Database["public"]["Tables"]["kanban_cards"]["Row"];
@@ -76,7 +82,10 @@ function KanbanPage() {
   const somenteSetorial = isSectoralOnly;
   // Conta de teste/suporte setorial: enxerga os cards setoriais de todos os usuários.
   const verTodasSetoriais = somenteSetorial && isSectoralSupportAccount(user?.email);
-  const [incluirSetoriais, setIncluirSetoriais] = useState(false);
+  const [filtrosFluxo, setFiltrosFluxo] = useState<{ setorial: TriStateFilter; frete: TriStateFilter }>({
+    setorial: "oculto",
+    frete: "oculto",
+  });
   // Aprovador é somente-leitura no Kanban: suas ações ficam na tela de Aprovações.
   const canMoveCards = somenteSetorial || (!isAuditor && !isApprover && (isBuyer || isAdmin || isOwner));
   const notifyApprovers = useServerFn(notifyApproversPending);
@@ -460,10 +469,18 @@ function KanbanPage() {
             )}
           </div>
           {!somenteSetorial && (
-            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground px-1 cursor-pointer">
-              <Checkbox checked={incluirSetoriais} onCheckedChange={(v) => setIncluirSetoriais(v === true)} aria-label="Incluir Compras Setoriais" />
-              Incluir Compras Setoriais (Todas as Compras)
-            </label>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1">
+              <TriStateCircleFilter
+                label="Incluir Compras Setoriais"
+                mode={filtrosFluxo.setorial}
+                onClick={() => setFiltrosFluxo((prev) => alternarFiltroExclusivo("setorial", prev))}
+              />
+              <TriStateCircleFilter
+                label="Fretes"
+                mode={filtrosFluxo.frete}
+                onClick={() => setFiltrosFluxo((prev) => alternarFiltroExclusivo("frete", prev))}
+              />
+            </div>
           )}
           {(globalQuery || dateFrom || dateTo) && (
             <p className="text-[11px] text-muted-foreground px-1">
@@ -484,7 +501,13 @@ function KanbanPage() {
                 label={col.label}
                 tone={col.tone}
                 bg={col.bg}
-                allCards={cards.filter((c) => cardVisivelKanban(c, { somenteSetorial, userId: user?.id ?? null, incluirSetoriais, verTodasSetoriais }) && c.status === col.id)}
+                allCards={cards.filter((c) => cardVisivelKanban(c, {
+                  somenteSetorial,
+                  userId: user?.id ?? null,
+                  filtroSetorial: filtrosFluxo.setorial,
+                  filtroFrete: filtrosFluxo.frete,
+                  verTodasSetoriais,
+                }) && c.status === col.id)}
                 query={columnQueries[col.id]}
                 onQueryChange={(q) => setColumnQueries((prev) => ({ ...prev, [col.id]: q }))}
                 onOpen={setOpen}
@@ -500,6 +523,45 @@ function KanbanPage() {
 
       {open && <CardModal key={open.id} card={open} onClose={() => setOpen(null)} onMove={moveCard} onOpenRelated={setOpen} />}
     </div>
+  );
+}
+
+function TriStateCircleFilter({
+  label,
+  mode,
+  onClick,
+}: {
+  label: string;
+  mode: TriStateFilter;
+  onClick: () => void;
+}) {
+  const estado =
+    mode === "oculto"
+      ? "oculto (clique para incluir com as demais)"
+      : mode === "incluir"
+        ? "incluído com as demais (clique para exibir somente este grupo)"
+        : "somente este grupo (clique para ocultar)";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-filter-mode={mode}
+      title={`${label}: ${estado}`}
+      aria-label={`${label}: ${estado}`}
+      className={`inline-flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-sm ${
+        mode === "oculto" ? "text-muted-foreground hover:text-foreground" : "text-foreground"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-primary transition-colors ${
+          mode === "somente" ? "bg-primary" : "bg-background"
+        }`}
+      >
+        {mode === "incluir" && <span className="h-2 w-2 rounded-full bg-primary" />}
+      </span>
+      <span>{label}</span>
+    </button>
   );
 }
 
